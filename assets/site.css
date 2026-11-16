@@ -214,3 +214,4 @@ img{height:auto}
 .tools-intro{grid-column:1/-1;margin:0 0 -8px;color:var(--soft);font-size:17px}
 @media(max-width:860px){.tools.two{grid-template-columns:1fr}}
 .rule{border:0;border-top:1px solid var(--line);margin:clamp(72px,9vw,120px) 0}
+.rule-top{margin-top:0}
