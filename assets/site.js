@@ -46,7 +46,7 @@
   function init() {
     var map = document.querySelector(".map");
     var zoomed = document.querySelector(".mapz");
-    var stops = Array.prototype.slice.call(document.querySelectorAll(".path li[data-city]"));
+    var stops = Array.prototype.slice.call(document.querySelectorAll(".steps li[data-city]"));
     if (!map || !zoomed || !stops.length) return;
 
     var W = parseFloat(map.getAttribute("data-w"));
@@ -59,11 +59,60 @@
     var segs = Array.prototype.slice.call(document.querySelectorAll(".route .seg"));
     segs.forEach(function (s) {
       var len = s.getTotalLength();
-      s.style.setProperty("--len", len.toFixed(1));
+      // a zero here would read as "no dashes", i.e. a fully drawn line
+      if (len > 0) s.style.setProperty("--len", len.toFixed(1));
     });
 
     var order = ["home", "dickinson", "uva", "kaleido", "ucsd"];
     var current = null;
+    var youPin = document.querySelector(".pin.you");
+    var youLab = document.querySelector(".lab.you");
+    var asked = false;
+
+    // the map's projection, so any latitude and longitude can be placed on it
+    var PR = {
+      minx: parseFloat(map.getAttribute("data-minx")), maxx: parseFloat(map.getAttribute("data-maxx")),
+      miny: parseFloat(map.getAttribute("data-miny")), maxy: parseFloat(map.getAttribute("data-maxy")),
+      k: parseFloat(map.getAttribute("data-k"))
+    };
+    function project(lon, lat) {
+      return { x: (lon * PR.k - PR.minx) / (PR.maxx - PR.minx) * W,
+               y: (-lat - PR.miny) / (PR.maxy - PR.miny) * H };
+    }
+
+    // When the last stop comes up, ask where the reader is and, if they are on
+    // this map, finish there instead of in La Jolla. Quietly skipped if the
+    // lookup is blocked, fails, or lands outside the lower 48.
+    function findReader(i) {
+      if (asked || i !== stops.length - 1 || !youPin || !window.fetch) return;
+      asked = true;
+      var stop = false;
+      var done = setTimeout(function () { stop = true; }, 4000);
+      fetch("https://get.geojs.io/v1/ip/geo.json").then(function (r) {
+        return r.ok ? r.json() : null;
+      }).then(function (d) {
+        clearTimeout(done);
+        if (stop || !d) return;
+        var lat = parseFloat(d.latitude), lon = parseFloat(d.longitude);
+        if (!isFinite(lat) || !isFinite(lon)) return;
+        var p = project(lon, lat);
+        if (p.x < 40 || p.x > W - 40 || p.y < 25 || p.y > H - 25) return;  // not on this map
+        var where = d.city || d.region || "";
+        youPin.querySelector(".halo").setAttribute("cx", p.x);
+        youPin.querySelector(".halo").setAttribute("cy", p.y);
+        youPin.querySelector(".dot").setAttribute("cx", p.x);
+        youPin.querySelector(".dot").setAttribute("cy", p.y);
+        youLab.setAttribute("data-x", p.x);
+        youLab.setAttribute("data-y", p.y);
+        youLab.querySelector(".l1").textContent = where;
+        var last = stops[stops.length - 1];
+        last.setAttribute("data-city", "you");
+        last.setAttribute("data-zoom", "3.2");
+        var line = last.querySelector("p");
+        if (line) line.textContent = "Looking for what\u2019s next \u2014 maybe near you.";
+        if (current === stops.length - 1) { current = null; show(stops.length - 1); }
+      }).catch(function () {});
+    }
 
     function show(i) {
       if (i === current) return;
@@ -84,21 +133,28 @@
       map.classList.toggle("close", k >= 3);
       // labels sit on the map but keep their size, and the second line
       // only earns its place once the map is in close
+      // the svg covers the stage, so work out how many screen px one map unit is,
+      // and size the labels against that rather than against the map
+      var vs = Math.max((map.clientWidth || W) / W, (map.clientHeight || H) / H);
+      var ls = 22 / (34 * k * vs);
       labels.forEach(function (l) {
         l.setAttribute("transform", "translate(" + l.getAttribute("data-x") + " " +
-          l.getAttribute("data-y") + ") scale(" + (1 / k).toFixed(4) + ")");
+          l.getAttribute("data-y") + ") scale(" + ls.toFixed(5) + ")");
         var mine = l.getAttribute("data-city") === city;
         l.classList.toggle("on", mine);
         l.classList.toggle("deep", mine && k >= 3);
       });
-      var reached = order.indexOf(city);
+      var reached = city === "you" ? order.length - 1 : order.indexOf(city);
+      if (youPin) youPin.classList.toggle("on", city === "you");
       order.forEach(function (id, n) {
         var p = pins[id];
         if (!p) return;
         p.classList.toggle("seen", n <= reached);
-        p.classList.toggle("on", n === reached);
+        p.classList.toggle("on", city !== "you" && n === reached);
       });
       segs.forEach(function (s, n) { s.classList.toggle("on", n < reached); });
+      stops.forEach(function (el, n) { el.classList.toggle("on", n === i); });
+      findReader(i);
     }
 
     if (!("IntersectionObserver" in window)) { show(0); return; }
@@ -109,9 +165,11 @@
       for (var i = 0; i < stops.length; i++) {
         if (seen[i]) { show(i); break; }
       }
-    }, { rootMargin: "-45% 0px -45% 0px" });
+    }, { rootMargin: "-50% 0px -50% 0px" });
 
     stops.forEach(function (li) { io.observe(li); });
+    requestAnimationFrame(function () { map.classList.add("ready"); });
+    window.addEventListener("resize", function () { var c = current; current = null; show(c || 0); });
     show(0);
   }
 
