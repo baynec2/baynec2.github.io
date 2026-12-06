@@ -1,0 +1,12 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Bayne;Charlie;;;
+FN:Charlie Bayne
+ORG:UC San Diego
+TITLE:PhD Candidate\, Biomedical Sciences
+EMAIL;TYPE=INTERNET,PREF:baynec2@gmail.com
+URL:https://baynec2.github.io
+URL;TYPE=LinkedIn:https://www.linkedin.com/in/charlie-bayne-73358565
+URL;TYPE=GitHub:https://github.com/baynec2
+NOTE:Met via business card QR code
+END:VCARD

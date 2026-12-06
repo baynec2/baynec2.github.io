@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Charlie Bayne</title>
+  <meta name="description" content="Charlie Bayne: PhD candidate at UC San Diego, where mass spectrometry meets microbiology. Contact details, links and CV.">
+  <meta property="og:title" content="Charlie Bayne">
+  <meta property="og:description" content="Mass spectrometry meets microbiology. Contact details, links and CV.">
+  <meta property="og:image" content="https://baynec2.github.io/images/aerial/night-mountain-1200.jpg">
+  <meta name="theme-color" content="#07121d">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..600&family=Manrope:wght@400;500;600;700&display=swap">
+  <style>
+    :root{--bg:#07121d;--panel:#0b1a28;--ink:#eef3f8;--soft:#aebdcb;--mute:#7489a0;--line:#182a3c;--cy:#36b6d1;--am:#f2b24c}
+    *,*::before,*::after{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:'Manrope',system-ui,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.55;font-size:17px}
+    img{display:block;max-width:100%}a{color:inherit}svg{display:block}
+    :focus-visible{outline:2px solid var(--am);outline-offset:3px;border-radius:6px}
+
+    .top{position:relative;min-height:46vh;max-height:520px;display:flex;align-items:flex-end;isolation:isolate;overflow:hidden}
+    .top>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%;z-index:-2}
+    .top::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,var(--bg) 0%,rgba(7,18,29,.55) 45%,rgba(7,18,29,.15) 100%)}
+    .wrap{width:100%;max-width:520px;margin:0 auto;padding:0 20px}
+    .id{display:flex;align-items:flex-end;gap:18px;padding-bottom:6px}
+    .id>div{min-width:0}.id img{width:84px;height:84px;border-radius:50%;object-fit:cover;border:3px solid var(--bg);box-shadow:0 0 0 2px var(--cy);flex:none}
+    h1{font-family:'Fraunces',serif;font-weight:400;font-size:clamp(30px,8.5vw,54px);line-height:.95;letter-spacing:-.03em;margin:0}
+    .role{margin:6px 0 0;color:var(--soft);font-size:15px}
+    .role b{color:var(--ink);font-weight:600}
+
+    main{padding:22px 0 40px}
+    .hello{font-family:'Fraunces',serif;font-weight:300;font-size:21px;line-height:1.3;margin:0 0 24px;color:#dbe6ee}
+    .hello i{color:#7fd6e8}
+
+    .save{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:var(--cy);color:#06121c;text-decoration:none;font-weight:700;font-size:17px;padding:16px 20px;border-radius:999px}
+    .save:hover,.save:active{background:#5fcbe0}
+    .save svg{width:20px;height:20px}
+
+    .links{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
+    .links a{display:flex;align-items:center;gap:14px;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;transition:border-color .2s}
+    .links a:hover,.links a:active{border-color:var(--cy)}
+    .links svg{width:22px;height:22px;flex:none;color:var(--cy)}
+    .links span{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+    .links b{font-weight:600}
+    .links small{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .links .go{margin-left:auto;color:var(--mute);width:16px;height:16px}
+
+    .now{margin:30px 0 0;padding:18px;border-radius:14px;border:1px dashed #2a4258}
+    .now h2{margin:0 0 6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--am);font-weight:700}
+    .now p{margin:0;color:var(--soft);font-size:15px}
+
+    footer{padding:0 0 calc(32px + env(safe-area-inset-bottom));text-align:center;color:var(--mute);font-size:13px}
+    footer a{color:var(--cy);text-decoration:none;font-weight:600}
+  </style>
+</head>
+<body>
+<header class="top">
+  <img src="images/aerial/night-mountain-1200.jpg" alt="" fetchpriority="high">
+  <div class="wrap">
+    <div class="id">
+      <img src="images/CB_1.jpg" alt="Charlie Bayne">
+      <div>
+        <h1>Charlie Bayne</h1>
+        <p class="role"><b>PhD candidate</b>, UC San Diego</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="hello">You scanned my card, so we probably just met. Hi again. I work where <i>mass spectrometry</i> meets <i>microbiology</i>, and write the software in between.</p>
+
+  <a class="save" href="resources/charlie-bayne.vcf" download>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+    Save my contact
+  </a>
+
+  <ul class="links">
+    <li><a href="mailto:baynec2@gmail.com">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+      <span><b>Email</b><small>baynec2@gmail.com</small></span>
+      <svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></li>
+    <li><a href="https://www.linkedin.com/in/charlie-bayne-73358565">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4"/><path d="M7 10v7M7 7v.01M11 17v-7M11 13a3 3 0 0 1 6 0v4"/></svg>
+      <span><b>LinkedIn</b><small>Connect with me</small></span>
+      <svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></li>
+    <li><a href="resources/Charlie_Bayne_CV.pdf">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+      <span><b>CV</b><small>PDF, papers and all</small></span>
+      <svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></li>
+    <li><a href="https://github.com/baynec2">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>
+      <span><b>GitHub</b><small>Conduit, mspms and other tools</small></span>
+      <svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></li>
+    <li><a href="index.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-11 4 6 3-4 5 9z"/><circle cx="17" cy="6" r="2"/></svg>
+      <span><b>The rest of the site</b><small>Papers, a levitating lamp, a roadkill story</small></span>
+      <svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></li>
+  </ul>
+
+  <section class="now">
+    <h2>Right now</h2>
+    <p>Finishing my PhD and looking for what’s next. If you work on the microbiome, proteomics, or tools for either, I’d love to talk.</p>
+  </section>
+</main>
+
+<footer><a href="index.html">baynec2.github.io</a></footer>
+</body>
+</html>
