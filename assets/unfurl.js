@@ -1,5 +1,5 @@
 /* The gene on the front of my card, unfurling.
-   Ring -> three strands -> double helix -> codons -> protein.
+   Ring -> three rows -> read codon by codon -> the sentence it spells.
    Pure 2D canvas, so it can play over a camera feed or on its own. */
 (function (root) {
   "use strict";
@@ -7,8 +7,8 @@
   var SEQ = "ATGCACATCCGCGAGATGGAGATCGCCATGGCCAGCTGCATCGAGAACACCATCAGCACCTGA";
   var B = "TCAG";
   var AA = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG";
-  var COMP = { A: "T", T: "A", G: "C", C: "G" };
   var CY = "#36b6d1", AM = "#f2b24c", INK = "#eef3f8", DIM = "#7489a0";
+  var LINE = "HIRE ME, I AM A SCIENTIST";
 
   function aa(c) {
     var i = B.indexOf(c[0]), j = B.indexOf(c[1]), k = B.indexOf(c[2]);
@@ -18,21 +18,36 @@
   var PROT = [];
   for (var q = 0; q + 3 <= SEQ.length; q += 3) PROT.push(aa(SEQ.slice(q, q + 3)));
 
+  // ATG starts the gene, so its M is punctuation rather than message;
+  // the last codon is the stop and codes for nothing at all.
+  var START = 0, STOP = PROT.length - 1;
+  function speaks(k) { return k !== START && k !== STOP; }
+
   // timeline, in seconds
   var T = {
-    ring:   [0.0, 1.1],   // sitting on the card
-    unwind: [0.9, 3.0],   // the circle opens into three strands
-    helix:  [2.9, 4.5],   // the second strand arrives
-    codons: [4.4, 5.6],   // bases group into threes
-    prot:   [5.5, 7.3],   // amino acids rise
-    words:  [7.2, 8.6]    // the sentence resolves
+    ring:   [0.0, 0.9],   // sitting on the card
+    unwind: [0.7, 2.6],   // the circle opens into three rows
+    read:   [2.7, 6.1],   // each codon is read in turn, and gives up its letter
+    mark:   [6.2, 7.0],   // the start codon is struck out
+    gather: [7.1, 8.7]    // what is left closes up into the sentence
   };
-  var END = 10.5;
+  var END = 11.0;
 
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
   function span(now, k) { var s = T[k]; return clamp((now - s[0]) / (s[1] - s[0]), 0, 1); }
   function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function roundRect(cx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    cx.beginPath();
+    cx.moveTo(x + r, y);
+    cx.arcTo(x + w, y, x + w, y + h, r);
+    cx.arcTo(x + w, y + h, x, y + h, r);
+    cx.arcTo(x, y + h, x, y, r);
+    cx.arcTo(x, y, x + w, y, r);
+    cx.closePath();
+  }
 
   function Unfurl(canvas) {
     this.cv = canvas;
@@ -52,6 +67,7 @@
     this.cv.width = Math.round(this.w * d);
     this.cv.height = Math.round(this.h * d);
     this.cx.setTransform(d, 0, 0, d, 0, 0);
+    this._line = null;           // measured against the width, so it has to go
   };
 
   Unfurl.prototype.start = function (anchor) {
@@ -88,6 +104,32 @@
     };
   };
 
+  // where each character of the finished sentence sits, and which of them
+  // are letters the gene actually spells
+  Unfurl.prototype.lineAt = function (L) {
+    if (this._line) return this._line;
+    var cx = this.cx;
+    var fs = Math.min(this.w * 0.072, 38);
+    cx.save();
+    cx.font = '400 ' + fs + 'px Fraunces, Georgia, serif';
+    var widths = [], total = 0, i;
+    for (i = 0; i < LINE.length; i++) {
+      var cw = cx.measureText(LINE[i]).width;
+      widths.push(cw); total += cw;
+    }
+    cx.restore();
+    var x = this.w / 2 - total / 2, items = [], letters = [];
+    for (i = 0; i < LINE.length; i++) {
+      var it = { ch: LINE[i], x: x + widths[i] / 2 };
+      items.push(it);
+      if (/[A-Z]/.test(it.ch)) letters.push(it);
+      x += widths[i];
+    }
+    this._line = { fs: fs, items: items, letters: letters,
+                   y: L.y0 + L.rowGap * 2 + L.size * 3.6 };
+    return this._line;
+  };
+
   Unfurl.prototype.ringPos = function (i, n, now) {
     var a = this.anchor;
     var cx = a ? a.x : this.w / 2;
@@ -98,18 +140,21 @@
     return { x: cx + r * Math.cos(th), y: cy + r * Math.sin(th), th: th, r: r };
   };
 
+  // how far through being read codon k is: 0 untouched, 1 done
+  function readAt(p, k, n) { return clamp((p * (n + 1) - k) / 1.6, 0, 1); }
+
   Unfurl.prototype.draw = function (nowMs) {
     var now = (nowMs - this.t0) / 1000;
-    var cx = this.cx, L = this.layout(), n = SEQ.length;
+    var cx = this.cx, L = this.layout(), n = SEQ.length, nC = PROT.length;
     cx.clearRect(0, 0, this.w, this.h);
 
     var pUnwind = span(now, "unwind");
-    var pHelix = span(now, "helix");
-    var pCodon = span(now, "codons");
-    var pProt = span(now, "prot");
-    var pWords = span(now, "words");
+    var pRead = span(now, "read");
+    var pMark = span(now, "mark");
+    var pGather = span(now, "gather");
     this.lift = pUnwind;
 
+    var line = this.lineAt(L);
     var mono = '600 ' + L.size + 'px ui-monospace, SFMono-Regular, Menlo, monospace';
     cx.textAlign = "center";
     cx.textBaseline = "middle";
@@ -124,112 +169,144 @@
       cx.fillRect(0, 0, this.w, this.h);
     }
 
-    // the second strand, drawn under the first
-    if (pHelix > 0) {
-      var amp = Math.sin(pHelix * Math.PI) * L.size * 0.85;   // swells, then settles flat
-      cx.font = mono;
-      for (var j = 0; j < n; j++) {
-        var tj = this.target(j, L);
-        var ph = tj.col * 0.62 + tj.row * 0.3;
-        var dy = amp * Math.sin(ph);
-        var app = clamp((pHelix * 1.7) - (j / n) * 0.5, 0, 1);
-        if (app <= 0) continue;
-        cx.globalAlpha = 0.42 * app * (1 - pCodon * 0.55);
-        cx.strokeStyle = CY;
-        cx.lineWidth = 1;
-        cx.beginPath();
-        cx.moveTo(tj.x, tj.y - dy * 0.5);
-        cx.lineTo(tj.x, tj.y + dy + L.size * 0.1);
-        cx.stroke();
-        cx.globalAlpha = 0.78 * app * (1 - pCodon * 0.6);
-        cx.fillStyle = DIM;
-        cx.fillText(COMP[SEQ[j]], tj.x, tj.y + dy + L.size * 1.05);
-      }
-      cx.globalAlpha = 1;
-    }
+    // the reading head, and the bracket it leaves behind
+    var c, a0, a2, x1, x2, lc;
+    for (c = 0; c < nC; c++) {
+      var raw = pRead * (nC + 1) - c;
+      lc = clamp(raw / 1.6, 0, 1);
+      if (lc <= 0) continue;
+      a0 = this.target(c * 3, L);
+      a2 = this.target(c * 3 + 2, L);
+      x1 = a0.x - L.cell * 0.5;
+      x2 = a2.x + L.cell * 0.5;
 
-    // codon brackets
-    if (pCodon > 0) {
-      for (var c = 0; c < PROT.length; c++) {
-        var a0 = this.target(c * 3, L), a2 = this.target(c * 3 + 2, L);
-        var app2 = clamp(pCodon * 2 - c / PROT.length, 0, 1);
-        if (app2 <= 0) continue;
-        cx.globalAlpha = 0.33 * app2;
-        cx.strokeStyle = PROT[c] === "*" ? AM : CY;
-        cx.lineWidth = 1.4;
-        var yb = a0.y + L.size * 0.95, x1 = a0.x - L.cell * 0.46, x2 = a2.x + L.cell * 0.46;
-        cx.beginPath();
-        cx.moveTo(x1, yb - 4); cx.lineTo(x1, yb); cx.lineTo(x2, yb); cx.lineTo(x2, yb - 4);
-        cx.stroke();
+      var glow = raw < 1.6 ? Math.sin(clamp(raw, 0, 1.6) / 1.6 * Math.PI) : 0;
+      if (glow > 0.01) {
+        cx.globalAlpha = glow * 0.24;
+        cx.fillStyle = CY;
+        roundRect(cx, x1, a0.y - L.size * 0.9, x2 - x1, L.size * 1.8, L.size * 0.34);
+        cx.fill();
       }
-      cx.globalAlpha = 1;
-    }
 
-    // the sequence itself
+      cx.globalAlpha = 0.4 * lc * (1 - ease(pGather) * 0.8);
+      cx.strokeStyle = PROT[c] === "*" ? AM : CY;
+      cx.lineWidth = 1.4;
+      var yb = a0.y + L.size * 0.95;
+      cx.beginPath();
+      cx.moveTo(x1, yb - 4); cx.lineTo(x1, yb); cx.lineTo(x2, yb); cx.lineTo(x2, yb - 4);
+      cx.stroke();
+    }
+    cx.globalAlpha = 1;
+
+    // the sequence itself, swinging off the ring and into its rows
     cx.font = mono;
     for (var i = 0; i < n; i++) {
       var tg = this.target(i, L);
       var stagger = clamp((pUnwind * 1.9) - (i / n) * 0.9, 0, 1);
       var e = ease(stagger);
       var rp = this.ringPos(i, n, now);
-      var x = lerp(rp.x, tg.x, e);
-      var y = lerp(rp.y, tg.y, e);
-
-      if (pHelix > 0) {
-        var amp2 = Math.sin(pHelix * Math.PI) * L.size * 0.85;
-        y -= amp2 * Math.sin(tg.col * 0.62 + tg.row * 0.3) * 0.5;
-      }
-
       var rot = lerp(rp.th + Math.PI / 2, 0, e);
       var sz = lerp(0.62, 1, e);
-      var fade = pWords > 0 ? 1 - pWords * 0.62 : 1;
 
       cx.save();
-      cx.translate(x, y);
+      cx.translate(lerp(rp.x, tg.x, e), lerp(rp.y, tg.y, e));
       cx.rotate(rot);
       cx.scale(sz, sz);
-      cx.globalAlpha = fade * lerp(0.75, 1, e);
-      cx.fillStyle = e < 0.98 ? INK : (PROT[Math.floor(i / 3)] === "*" ? AM : INK);
+      cx.globalAlpha = (1 - ease(pGather) * 0.82) * lerp(0.75, 1, e);
+      cx.fillStyle = INK;
       cx.fillText(SEQ[i], 0, 0);
       cx.restore();
     }
     cx.globalAlpha = 1;
 
-    // amino acids rising out of their codons
-    if (pProt > 0) {
-      for (var k = 0; k < PROT.length; k++) {
-        var app3 = clamp(pProt * 2.3 - (k / PROT.length) * 1.3, 0, 1);
-        if (app3 <= 0) continue;
-        var e3 = ease(app3);
-        var mid = this.target(k * 3 + 1, L);
-        var ya = mid.y - lerp(L.size * 0.8, L.size * 2.5, e3);
-        cx.save();
-        cx.globalAlpha = e3 * (pWords > 0 ? 1 - pWords * 0.55 : 1);
-        cx.translate(mid.x, ya);
-        cx.scale(lerp(0.5, 1, e3), lerp(0.5, 1, e3));
-        cx.font = '600 ' + (L.size * 1.5) + 'px Fraunces, Georgia, serif';
-        cx.fillStyle = PROT[k] === "*" ? AM : CY;
-        cx.fillText(PROT[k] === "*" ? "■" : PROT[k], 0, 0);
-        cx.restore();
+    // the start codon struck out: its M starts the gene, it does not speak
+    if (pMark > 0) {
+      var em = ease(pMark);
+      var s0 = this.target(0, L), s2 = this.target(2, L);
+      var bx1 = s0.x - L.cell * 0.5, bx2 = s2.x + L.cell * 0.5;
+      var by1 = s0.y - L.size * 0.95, by2 = s0.y + L.size * 0.95;
+      cx.save();
+      cx.globalAlpha = Math.min(1, em * 2) * (1 - pGather * 0.4);
+      cx.strokeStyle = AM;
+      cx.lineWidth = 2.2;
+      cx.lineCap = "round";
+      var d1 = clamp(em * 1.9, 0, 1);
+      cx.beginPath();
+      cx.moveTo(bx1, by1);
+      cx.lineTo(lerp(bx1, bx2, d1), lerp(by1, by2, d1));
+      cx.stroke();
+      var d2 = clamp(em * 1.9 - 0.9, 0, 1);
+      if (d2 > 0) {
+        cx.beginPath();
+        cx.moveTo(bx2, by1);
+        cx.lineTo(lerp(bx2, bx1, d2), lerp(by1, by2, d2));
+        cx.stroke();
       }
-      cx.globalAlpha = 1;
+      cx.restore();
     }
 
-    // and the sentence it was all along
-    if (pWords > 0) {
-      var e4 = ease(pWords);
-      var line = "HIRE ME, I AM A SCIENTIST";
-      var fs = Math.min(this.w * 0.072, 38);
+    // the amino acids: each rises as its codon is read, then the ones that
+    // are part of the message close up into the sentence
+    var li = 0;
+    for (var k = 0; k < nC; k++) {
+      var lk = readAt(pRead, k, nC);
+      if (lk <= 0) { if (speaks(k)) li++; continue; }
+      var ek = ease(clamp(lk * 1.5 - 0.3, 0, 1));
+      var mid = this.target(k * 3 + 1, L);
+      var ax = mid.x;
+      var ay = mid.y - lerp(L.size * 0.8, L.size * 2.5, ek);
+      var asz = lerp(0.5, 1, ek) * L.size * 1.5;
+      var alpha = ek, eg = 0;
+
+      if (speaks(k)) {
+        if (pGather > 0) {
+          var tgt = line.letters[li];
+          eg = ease(clamp(pGather * 1.6 - (k / nC) * 0.5, 0, 1));
+          ax = lerp(ax, tgt.x, eg);
+          ay = lerp(ay, line.y, eg);
+          asz = lerp(asz, line.fs, eg);
+        }
+        li++;
+      } else if (pMark > 0) {
+        // struck out, then let go of
+        alpha *= (1 - ease(pMark) * 0.55) * (1 - pGather);
+      }
+
       cx.save();
-      cx.globalAlpha = e4;
-      cx.font = '400 ' + fs + 'px Fraunces, Georgia, serif';
-      cx.fillStyle = INK;
-      var yw = L.y0 + L.rowGap * 2 + L.size * 4.0;
-      cx.fillText(line, this.w / 2, yw);
-      cx.font = '500 ' + (fs * 0.38) + 'px Manrope, system-ui, sans-serif';
+      cx.translate(ax, ay);
+      cx.font = '400 ' + asz.toFixed(1) + 'px Fraunces, Georgia, serif';
+      if (eg < 1) {
+        cx.globalAlpha = alpha * (1 - eg);
+        cx.fillStyle = PROT[k] === "*" ? AM : CY;
+        cx.fillText(PROT[k] === "*" ? "■" : PROT[k], 0, 0);
+      }
+      if (eg > 0) {
+        cx.globalAlpha = alpha * eg;
+        cx.fillStyle = INK;
+        cx.fillText(PROT[k], 0, 0);
+      }
+      cx.restore();
+    }
+    cx.globalAlpha = 1;
+
+    // the punctuation is mine, not the gene's, so it arrives last
+    if (pGather > 0.45) {
+      var ep = ease(clamp((pGather - 0.45) / 0.55, 0, 1));
+      cx.save();
+      cx.font = '400 ' + line.fs + 'px Fraunces, Georgia, serif';
       cx.fillStyle = DIM;
-      cx.globalAlpha = e4 * 0.85;
-      cx.fillText("63 bases · 21 codons · the gene on my card", this.w / 2, yw + fs * 1.15);
+      cx.globalAlpha = ep * 0.7;
+      for (var m = 0; m < line.items.length; m++) {
+        if (line.items[m].ch === ",") cx.fillText(",", line.items[m].x, line.y);
+      }
+      cx.restore();
+
+      cx.save();
+      cx.globalAlpha = ep * 0.8;
+      cx.font = '500 ' + (line.fs * 0.38) + 'px Manrope, system-ui, sans-serif';
+      cx.fillStyle = DIM;
+      cx.fillText("63 bases · 21 codons · the gene on my card",
+                  this.w / 2, line.y + line.fs * 1.2);
       cx.restore();
     }
 
@@ -242,5 +319,6 @@
 
   Unfurl.SEQ = SEQ;
   Unfurl.PROT = PROT.join("");
+  Unfurl.LINE = LINE;
   root.Unfurl = Unfurl;
 })(window);

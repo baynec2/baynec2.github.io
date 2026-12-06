@@ -256,15 +256,18 @@ html{overflow-x:clip}
 .mapz{transform-origin:0 0;transition:transform .85s cubic-bezier(.33,.1,.2,1)}
 .land{fill:#132c42;stroke:#4d86aa;stroke-width:1.6;stroke-linejoin:round}
 .borders{fill:none;stroke:#2a5676;stroke-width:1;stroke-linejoin:round}
-.route .seg{fill:none;stroke:var(--cy);stroke-width:3;stroke-linecap:round;opacity:.9;transition:none;
- stroke-dasharray:var(--len,4000);stroke-dashoffset:var(--len,4000)}
-.map.ready .route .seg{transition:stroke-dashoffset .85s cubic-bezier(.33,.1,.2,1)}
+.route .seg{fill:none;stroke:var(--cy);stroke-width:3;stroke-linecap:round;opacity:.9;
+ stroke-dasharray:var(--len,4000);stroke-dashoffset:var(--len,4000);transition:opacity .6s ease}
+/* only a leg being travelled animates its dash. The dash length is in screen pixels,
+   so it changes with the zoom: let an untravelled leg ease and the array jumps while
+   the offset crawls after it, which draws the leg across the map. It has to snap. */
+.map.ready .route .seg.on{transition:stroke-dashoffset .85s cubic-bezier(.33,.1,.2,1),opacity .6s ease}
 .route .seg.on{stroke-dashoffset:0}
 /* close in, the route is just a line leaving the frame: let it recede */
 .map.close .route .seg{opacity:.22}
 .map.close .route .seg.latest{opacity:.85}
 .map.close .pin:not(.on){opacity:.25}
-.route .seg,.pin{transition:opacity .6s ease}
+.pin{transition:opacity .6s ease}
 .pin{transform-box:fill-box;transform-origin:center;transform:scale(var(--inv,1))}
 .pin.you{opacity:0;transition:opacity .7s ease}
 .pin.you.on{opacity:1}
