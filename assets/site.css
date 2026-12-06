@@ -40,8 +40,9 @@ h2{font-family:'Fraunces',serif;font-weight:400;font-size:clamp(44px,6vw,80px);l
 .opening h2{margin-bottom:22px}
 .me{margin:0 0 clamp(26px,4vw,38px);max-width:380px}.me img{width:100%;border-radius:var(--r);aspect-ratio:1;object-fit:cover}
 .me figcaption{font-size:14px;color:var(--mute);margin-top:12px}
-.lead-q{margin:0;max-width:20em}
-.lead-q p{font-family:'Fraunces',serif;font-style:italic;font-weight:300;font-size:clamp(23px,2.5vw,31px);line-height:1.25;color:var(--ink);margin:0}
+.lead-q{margin:0}
+/* the measure belongs to the quote's own type size, not the body's */
+.lead-q p{font-family:'Fraunces',serif;font-style:italic;font-weight:300;font-size:clamp(23px,2.5vw,31px);line-height:1.25;color:var(--ink);margin:0;max-width:18em}
 .lead-q cite{display:block;font-style:normal;font-size:14px;color:var(--mute);margin-top:12px}
 
 /* the map is the spine of this section: it stays put while the stops scroll over it */
