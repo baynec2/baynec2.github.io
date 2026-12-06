@@ -26,10 +26,10 @@
   // timeline, in seconds
   var T = {
     ring:   [0.0, 0.9],   // sitting on the card
-    unwind: [0.7, 2.6],   // the circle opens into three rows
-    read:   [2.7, 6.1],   // each codon is read in turn, and gives up its letter
-    mark:   [6.2, 7.0],   // the start codon is struck out
-    gather: [7.1, 8.7]    // what is left closes up into the sentence
+    unwind: [0.7, 3.1],   // opens at ATG, straightens, folds into three rows
+    read:   [3.2, 6.4],   // each codon is read in turn, and gives up its letter
+    mark:   [6.5, 7.2],   // the start codon is struck out
+    gather: [7.3, 8.8]    // what is left closes up into the sentence
   };
   var END = 11.0;
 
@@ -130,14 +130,47 @@
     return this._line;
   };
 
-  Unfurl.prototype.ringPos = function (i, n, now) {
+  // The ring opens at ATG and unrolls. The break stays put while the rest of
+  // the strand swings out, the arc it still subtends closing from a full turn
+  // to nothing, so at u = 1 it is a straight line of the same 63 letters.
+  Unfurl.prototype.strandPos = function (i, n, now, u, L) {
     var a = this.anchor;
     var cx = a ? a.x : this.w / 2;
     var cy = a ? a.y : this.h / 2;
-    var r = a ? a.r : Math.min(this.w, this.h) * 0.3;
-    var spin = span(now, "ring") * 0.22;
-    var th = -Math.PI / 2 + (i / n) * Math.PI * 2 + spin;
-    return { x: cx + r * Math.cos(th), y: cy + r * Math.sin(th), th: th, r: r };
+    var r0 = a ? a.r : Math.min(this.w, this.h) * 0.3;
+
+    var lineLen = Math.min(this.w * 0.88, n * L.cell * 0.62);
+    // The strand draws in early. A half-open arc of the ring's full
+    // circumference is twice as tall as the ring was, which is taller than
+    // the screen, so it cannot keep its length all the way round.
+    var sh = clamp(u / 0.45, 0, 1);
+    var len = lerp(2 * Math.PI * r0, lineLen, sh * sh * (3 - 2 * sh));
+    var theta = 2 * Math.PI * (1 - u);              // what it still subtends
+    var s = ((i + 0.5) / n) * len;                  // how far along the strand
+    var fold = L.y0 + L.rowGap;                     // the middle row
+    var x, y, rot;
+
+    if (theta < 0.002) {
+      x = cx + s; y = cy; rot = 0;
+    } else {
+      var R = len / theta;
+      var al = s / R + span(now, "ring") * 0.22 * (1 - u);
+      // how tall the arc stands, so it can be held in the middle of the frame
+      var extent = 2 * R * Math.pow(Math.sin(Math.min(theta, Math.PI) / 2), 2);
+      x = cx + R * Math.sin(al);
+      // R - R cos(al) loses its precision as R runs away; this does not
+      y = cy - extent / 2 + 2 * R * Math.pow(Math.sin(al / 2), 2);
+      rot = al;
+    }
+
+    // and the straightening strand slides to where it is going to fold.
+    // It has to stay put while it is still a wide loop, or on a narrow screen
+    // the loop swings off the left edge on its way round.
+    var slide = clamp((u - 0.35) / 0.65, 0, 1);
+    slide = slide * slide * (3 - 2 * slide);
+    x -= slide * len / 2;
+    y += slide * (fold - cy);
+    return { x: x, y: y, rot: rot, scale: lineLen / (n * L.cell) };
   };
 
   // how far through being read codon k is: 0 untouched, 1 done
@@ -198,24 +231,24 @@
     }
     cx.globalAlpha = 1;
 
-    // the sequence itself, swinging off the ring and into its rows
+    // the sequence itself: off the ring, straight, then folded into rows
+    var uRoll = ease(clamp(pUnwind / 0.55, 0, 1));
+    var fold = clamp((pUnwind - 0.55) / 0.45, 0, 1);
     cx.font = mono;
     for (var i = 0; i < n; i++) {
       var tg = this.target(i, L);
-      var stagger = clamp((pUnwind * 1.9) - (i / n) * 0.9, 0, 1);
-      var e = ease(stagger);
-      var rp = this.ringPos(i, n, now);
-      var rot = lerp(rp.th + Math.PI / 2, 0, e);
-      var sz = lerp(0.62, 1, e);
+      var sp = this.strandPos(i, n, now, uRoll, L);
+      // top row settles first, so the line stacks instead of sliding as one
+      var uFold = ease(clamp(fold * 1.3 - Math.floor(i / L.perRow) * 0.15, 0, 1));
+      var sz = lerp(lerp(0.62, sp.scale, uRoll), 1, uFold);
 
       cx.save();
-      cx.translate(lerp(rp.x, tg.x, e), lerp(rp.y, tg.y, e));
-      cx.rotate(rot);
+      cx.translate(lerp(sp.x, tg.x, uFold), lerp(sp.y, tg.y, uFold));
+      cx.rotate(sp.rot * (1 - uFold));
       cx.scale(sz, sz);
       var lit = readAt(pRead, Math.floor(i / 3), nC);
-      var settled = ease(clamp(pUnwind * 1.4 - 0.4, 0, 1));
-      var dim = lerp(1, lerp(0.4, 1, lit), settled);
-      cx.globalAlpha = (1 - ease(pGather) * 0.82) * lerp(0.75, 1, e) * dim;
+      var dim = lerp(1, lerp(0.4, 1, lit), uFold);
+      cx.globalAlpha = (1 - ease(pGather) * 0.82) * lerp(0.78, 1, uFold) * dim;
       cx.fillStyle = INK;
       cx.fillText(SEQ[i], 0, 0);
       cx.restore();
@@ -302,14 +335,6 @@
       for (var m = 0; m < line.items.length; m++) {
         if (line.items[m].ch === ",") cx.fillText(",", line.items[m].x, line.y);
       }
-      cx.restore();
-
-      cx.save();
-      cx.globalAlpha = ep * 0.8;
-      cx.font = '500 ' + (line.fs * 0.38) + 'px Manrope, system-ui, sans-serif';
-      cx.fillStyle = DIM;
-      cx.fillText("63 bases · 21 codons · the gene on my card",
-                  this.w / 2, line.y + line.fs * 1.2);
       cx.restore();
     }
 
