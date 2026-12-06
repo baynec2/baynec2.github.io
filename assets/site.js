@@ -58,9 +58,7 @@
     });
     var segs = Array.prototype.slice.call(document.querySelectorAll(".route .seg"));
     segs.forEach(function (s) {
-      var len = s.getTotalLength();
-      // a zero here would read as "no dashes", i.e. a fully drawn line
-      if (len > 0) s.style.setProperty("--len", len.toFixed(1));
+      s._len = s.getTotalLength();     // in map units
     });
 
     var order = ["home", "dickinson", "uva", "kaleido", "ucsd"];
@@ -120,6 +118,9 @@
       var li = stops[i];
       var city = li.getAttribute("data-city");
       var k = parseFloat(li.getAttribute("data-zoom")) || 1;
+      // a phone is portrait, so the map is cropped to a sliver at desktop zooms:
+      // pull back to keep a sensible amount of country in frame
+      if (window.innerWidth < 860) k *= 0.62;
       var pin = pins[city];
       if (!pin) return;
       var dot = pin.querySelector(".dot");
@@ -137,6 +138,11 @@
       // and size the labels against that rather than against the map
       var vs = Math.max((map.clientWidth || W) / W, (map.clientHeight || H) / H);
       var ls = 22 / (34 * k * vs);
+      // the legs are drawn with non-scaling-stroke, so their dash pattern lives in
+      // screen pixels: the length that hides a leg has to be measured there too
+      segs.forEach(function (s) {
+        if (s._len > 0) s.style.setProperty("--len", (s._len * k * vs).toFixed(1));
+      });
       labels.forEach(function (l) {
         l.setAttribute("transform", "translate(" + l.getAttribute("data-x") + " " +
           l.getAttribute("data-y") + ") scale(" + ls.toFixed(5) + ")");
@@ -152,7 +158,10 @@
         p.classList.toggle("seen", n <= reached);
         p.classList.toggle("on", city !== "you" && n === reached);
       });
-      segs.forEach(function (s, n) { s.classList.toggle("on", n < reached); });
+      segs.forEach(function (s, n) {
+        s.classList.toggle("on", n < reached);
+        s.classList.toggle("latest", n === reached - 1);
+      });
       stops.forEach(function (el, n) { el.classList.toggle("on", n === i); });
       findReader(i);
     }
