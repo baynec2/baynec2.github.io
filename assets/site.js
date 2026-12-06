@@ -40,3 +40,72 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();
+
+// The About map: pans and zooms to each stop on the timeline as it scrolls past.
+(function () {
+  function init() {
+    var map = document.querySelector(".map");
+    var zoomed = document.querySelector(".mapz");
+    var stops = Array.prototype.slice.call(document.querySelectorAll(".path li[data-city]"));
+    if (!map || !zoomed || !stops.length) return;
+
+    var W = parseFloat(map.getAttribute("data-w"));
+    var H = parseFloat(map.getAttribute("data-h"));
+    var cap = document.querySelector("[data-map-cap]");
+    var pins = {};
+    Array.prototype.forEach.call(document.querySelectorAll(".pin"), function (p) {
+      pins[p.getAttribute("data-city")] = p;
+    });
+    var segs = Array.prototype.slice.call(document.querySelectorAll(".route .seg"));
+    segs.forEach(function (s) {
+      var len = s.getTotalLength();
+      s.style.setProperty("--len", len.toFixed(1));
+    });
+
+    var order = ["home", "dickinson", "uva", "kaleido", "ucsd"];
+    var current = null;
+
+    function show(i) {
+      if (i === current) return;
+      current = i;
+      var li = stops[i];
+      var city = li.getAttribute("data-city");
+      var k = parseFloat(li.getAttribute("data-zoom")) || 1;
+      var pin = pins[city];
+      if (!pin) return;
+      var dot = pin.querySelector(".dot");
+      var cx = parseFloat(dot.getAttribute("cx"));
+      var cy = parseFloat(dot.getAttribute("cy"));
+      // keep the city in the middle of the frame at this zoom
+      zoomed.style.transform = "translate(" + (W / 2 - k * cx).toFixed(1) + "px," +
+                               (H / 2 - k * cy).toFixed(1) + "px) scale(" + k + ")";
+      // pins keep their size however far in the map is zoomed
+      zoomed.style.setProperty("--inv", (1 / k).toFixed(4));
+      var reached = order.indexOf(city);
+      order.forEach(function (id, n) {
+        var p = pins[id];
+        if (!p) return;
+        p.classList.toggle("seen", n <= reached);
+        p.classList.toggle("on", n === reached);
+      });
+      segs.forEach(function (s, n) { s.classList.toggle("on", n < reached); });
+      if (cap) cap.textContent = li.getAttribute("data-place") || city;
+    }
+
+    if (!("IntersectionObserver" in window)) { show(0); return; }
+
+    var seen = {};
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { seen[stops.indexOf(e.target)] = e.isIntersecting; });
+      for (var i = 0; i < stops.length; i++) {
+        if (seen[i]) { show(i); break; }
+      }
+    }, { rootMargin: "-45% 0px -45% 0px" });
+
+    stops.forEach(function (li) { io.observe(li); });
+    show(0);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();

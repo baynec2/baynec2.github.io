@@ -239,3 +239,26 @@ html{overflow-x:clip}
 .cv-actions{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:20px 0 0}
 .cv-actions .pdf-link{color:var(--cy);font-weight:600;font-size:15px;text-decoration:none}
 .cv-actions .pdf-link:hover{text-decoration:underline;text-underline-offset:3px}
+
+/* ---------- About: the map that follows the timeline ---------- */
+.atlas{position:sticky;top:40px;display:grid;gap:22px}
+.map{position:relative;background:#081623;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;padding:0}
+.map svg{width:100%;height:auto;display:block;aspect-ratio:1000/546}
+.mapz{transform-origin:0 0;transition:transform 1.1s cubic-bezier(.42,0,.18,1)}
+.land{fill:#0e2335;stroke:#2c5473;stroke-width:2;stroke-linejoin:round}
+.borders{fill:none;stroke:#1d3d55;stroke-width:1;stroke-linejoin:round}
+.route .seg{fill:none;stroke:var(--cy);stroke-width:3;stroke-linecap:round;opacity:.9;
+ stroke-dasharray:var(--len,0);stroke-dashoffset:var(--len,0);transition:stroke-dashoffset 1.1s cubic-bezier(.42,0,.18,1)}
+.route .seg.on{stroke-dashoffset:0}
+.pin{transform-box:fill-box;transform-origin:center;transform:scale(var(--inv,1))}
+.pin .halo{fill:var(--cy);opacity:0;transition:opacity .5s}
+.pin .dot{fill:var(--bg);stroke:var(--cy);stroke-width:3;transition:fill .4s,stroke .4s}
+.pin.seen .dot{fill:var(--cy)}
+.pin.on .dot{fill:var(--am);stroke:var(--am)}
+.pin.on .halo{fill:var(--am);opacity:.18}
+.map-cap{position:absolute;left:14px;bottom:12px;margin:0;font-size:13px;font-weight:600;color:#dce7ef;
+ background:rgba(4,12,22,.6);backdrop-filter:blur(6px);padding:6px 12px;border-radius:999px}
+.atlas .me{position:static;margin:0}
+.atlas .me img{aspect-ratio:4/3}
+@media(max-width:860px){.atlas{position:static;grid-template-columns:1fr;gap:18px}.atlas .me{max-width:320px}}
+@media(prefers-reduced-motion:reduce){.mapz,.route .seg{transition:none}}
