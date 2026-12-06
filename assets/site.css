@@ -52,16 +52,16 @@ h2{font-family:'Fraunces',serif;font-weight:400;font-size:clamp(44px,6vw,80px);l
 .steps li{min-height:100vh;display:flex;align-items:center;padding:0 clamp(18px,6vw,80px)}
 .steps li:first-child{min-height:100vh}
 .steps li:last-child{min-height:100vh}
-.card{max-width:27em;background:rgba(5,15,25,.8);backdrop-filter:blur(12px);
+.steps .card{max-width:27em;background:rgba(5,15,25,.8);backdrop-filter:blur(12px);
  border:1px solid rgba(54,182,209,.22);border-radius:18px;padding:22px 24px;
  opacity:0;transform:translateY(16px);transition:opacity .45s ease,transform .45s ease}
 .steps li.on .card{opacity:1;transform:none}
-.card span{display:block;font-family:'Fraunces',serif;font-weight:400;font-size:24px;line-height:1;color:var(--cy);margin-bottom:9px}
+.steps .card span{display:block;font-family:'Fraunces',serif;font-weight:400;font-size:24px;line-height:1;color:var(--cy);margin-bottom:9px}
 .steps li:last-child .card span{color:var(--am)}
-.card b{display:block;font-weight:600;font-size:19px;color:var(--ink);margin-bottom:7px}
-.card p{margin:0;font-size:16px;line-height:1.6;color:var(--soft)}
-.card p a{color:var(--cy);text-decoration:none}.card p a:hover{text-decoration:underline;text-underline-offset:3px}
-@media(prefers-reduced-motion:reduce){.card{transition:none}}
+.steps .card b{display:block;font-weight:600;font-size:19px;color:var(--ink);margin-bottom:7px}
+.steps .card p{margin:0;font-size:16px;line-height:1.6;color:var(--soft)}
+.steps .card p a{color:var(--cy);text-decoration:none}.steps .card p a:hover{text-decoration:underline;text-underline-offset:3px}
+@media(prefers-reduced-motion:reduce){.steps .card{transition:none}}
 @media(max-width:860px){.about{grid-template-columns:1fr}.me{position:static;max-width:320px}.path{gap:26px}}
 
 /* feature rows: art + text, no boxes */
@@ -290,6 +290,6 @@ html{overflow-x:clip}
 @media(max-width:860px){
  .opening{grid-template-columns:1fr;gap:24px}.opening .me{max-width:300px}
  .steps li{align-items:flex-end;padding-bottom:7vh;min-height:100vh}
- .card{max-width:none;width:100%}
+ .steps .card{max-width:none;width:100%}
 }
 @media(prefers-reduced-motion:reduce){.mapz,.route .seg{transition:none}}
