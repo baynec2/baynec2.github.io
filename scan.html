@@ -75,15 +75,15 @@
 <div class="sheet" id="sheet">
   <div class="box">
     <svg class="mark" viewBox="-6 0 182 260" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M136 14 C110 4 84 6 76 30 C72 44 72 60 71 80 L66 214 C64 240 40 252 24 242 C12 234 16 214 32 208"/><path d="M130.16 107.00 A66 66 0 1 0 130.16 173.00"/><path d="M70 153 C94 136 152 130 162 180 C169 216 138 236 112 233 C98 231 88 228 84 222"/><path d="M44 122 L112 122"/></g></svg>
-    <h1 id="title">Unfurl the gene</h1>
-    <p id="blurb">Point your camera at the front of my card — the side with the monogram — and the ring of letters will open up and translate itself.</p>
-    <p class="small" id="note">The camera runs in your browser. Nothing is recorded and nothing is uploaded.</p>
+    <h1 id="title">Translate codons</h1>
+    <p id="blurb">Point your camera at the front of my card.</p>
+    <p class="small" id="note">The camera stays in your browser.</p>
     <div class="row">
       <button class="btn" id="go">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.4"/></svg>
         <span id="goText">Start the camera</span>
       </button>
-      <button class="btn ghost" id="demo">Play it without the camera</button>
+      <button class="btn ghost" id="demo">Without the camera</button>
     </div>
   </div>
 </div>
@@ -174,11 +174,11 @@
 
       // if the card never turns up, offer the film anyway
       setTimeout(() => {
-        if (!playing) huntText.textContent = "Still looking — fill the frame with the circle";
+        if (!playing) huntText.textContent = "Fill the frame with the circle";
       }, 7000);
       setTimeout(() => {
         if (!playing) {
-          huntText.textContent = "No card? Tap to play it anyway";
+          huntText.textContent = "Tap to play it anyway";
           hunt.style.pointerEvents = "auto";
           hunt.addEventListener("click", () => {
             film.setAnchor({ x: innerWidth / 2, y: innerHeight / 2, r: Math.min(innerWidth, innerHeight) * 0.3 });
@@ -190,7 +190,7 @@
       window.__scanError = (err && (err.message || err.name)) || String(err);
       document.getElementById("title").textContent = "The camera didn’t open";
       document.getElementById("blurb").textContent =
-        "Your browser blocked it, or there is no camera here. The film plays fine on its own.";
+        "Your browser blocked it, or there is no camera here.";
       document.getElementById("note").textContent = "";
       goText.textContent = "Try again";
     }
