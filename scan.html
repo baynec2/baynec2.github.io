@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <title>Scan my card | Charlie Bayne</title>
+  <meta name="description" content="Point your camera at the front of Charlie Bayne’s card and watch the gene unfurl.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#07121d">
+  <link rel="icon" href="assets/favicon.svg?v=2026-12c" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..600&family=Manrope:wght@400;500;600;700&display=swap">
+  <style>
+    :root{--bg:#07121d;--panel:#0b1a28;--ink:#eef3f8;--soft:#aebdcb;--mute:#7489a0;--line:#182a3c;--cy:#36b6d1;--am:#f2b24c}
+    *,*::before,*::after{box-sizing:border-box}
+    html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+      font-family:'Manrope',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+    :focus-visible{outline:2px solid var(--am);outline-offset:3px;border-radius:999px}
+
+    #stage{position:fixed;inset:0}
+    #stage video,#stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:cover}
+    #paint{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+
+    .sheet{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:26px;
+      background:radial-gradient(120% 90% at 50% 20%,rgba(7,18,29,.86),rgba(7,18,29,.97))}
+    .sheet.gone{display:none}
+    .box{max-width:400px;text-align:center}
+    .box .mark{height:62px;width:auto;margin:0 auto 22px;color:var(--cy)}
+    h1{font-family:'Fraunces',serif;font-weight:400;font-size:clamp(30px,8vw,44px);line-height:1.02;letter-spacing:-.02em;margin:0 0 12px}
+    .box p{color:var(--soft);font-size:16px;line-height:1.55;margin:0 0 10px}
+    .box p.small{color:var(--mute);font-size:13.5px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;margin-top:18px;
+      font:inherit;font-weight:700;font-size:16px;color:#06121c;background:var(--cy);border:0;
+      border-radius:999px;padding:15px 26px;cursor:pointer}
+    .btn:hover{background:#5fcbe0}
+    .btn.ghost{background:transparent;color:var(--cy);border:1px solid var(--line);font-weight:600}
+    .btn.ghost:hover{border-color:var(--cy);background:transparent}
+    .btn svg{width:19px;height:19px}
+    .row{display:flex;flex-direction:column;gap:10px;align-items:center;margin-top:6px}
+
+    /* the hint while it is hunting for the card */
+    .hunt{position:fixed;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom));z-index:4;
+      display:none;justify-content:center;pointer-events:none}
+    .hunt.on{display:flex}
+    .hunt span{background:rgba(5,14,24,.72);backdrop-filter:blur(8px);border:1px solid var(--line);
+      border-radius:999px;padding:10px 18px;font-size:14px;font-weight:600;color:var(--ink)}
+    .reticle{position:fixed;inset:0;z-index:2;display:none;place-items:center;pointer-events:none}
+    .reticle.on{display:grid}
+    .reticle i{display:block;width:min(66vw,320px);aspect-ratio:1;border:1.5px dashed rgba(54,182,209,.5);border-radius:50%}
+
+    .bar{position:fixed;left:0;right:0;top:calc(14px + env(safe-area-inset-top));z-index:4;
+      display:flex;justify-content:space-between;align-items:center;padding:0 16px;pointer-events:none}
+    .bar a,.bar button{pointer-events:auto;font:inherit;font-size:14px;font-weight:600;color:var(--ink);
+      text-decoration:none;background:rgba(5,14,24,.6);backdrop-filter:blur(8px);
+      border:1px solid var(--line);border-radius:999px;padding:9px 15px;cursor:pointer}
+    .bar .again{display:none}
+    .bar .again.on{display:inline-block}
+  </style>
+</head>
+<body>
+
+<div id="stage"></div>
+<canvas id="paint"></canvas>
+
+<div class="reticle" id="reticle"><i></i></div>
+
+<div class="hunt" id="hunt"><span id="huntText">Looking for the card…</span></div>
+
+<div class="bar">
+  <a href="card.html">&larr; Back</a>
+  <button type="button" class="again" id="again">Play again</button>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="box">
+    <svg class="mark" viewBox="-6 0 182 260" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M136 14 C110 4 84 6 76 30 C72 44 72 60 71 80 L66 214 C64 240 40 252 24 242 C12 234 16 214 32 208"/><path d="M130.16 107.00 A66 66 0 1 0 130.16 173.00"/><path d="M70 153 C94 136 152 130 162 180 C169 216 138 236 112 233 C98 231 88 228 84 222"/><path d="M44 122 L112 122"/></g></svg>
+    <h1 id="title">Unfurl the gene</h1>
+    <p id="blurb">Point your camera at the front of my card — the side with the monogram — and the ring of letters will open up and translate itself.</p>
+    <p class="small" id="note">The camera runs in your browser. Nothing is recorded and nothing is uploaded.</p>
+    <div class="row">
+      <button class="btn" id="go">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.4"/></svg>
+        <span id="goText">Start the camera</span>
+      </button>
+      <button class="btn ghost" id="demo">Play it without the camera</button>
+    </div>
+  </div>
+</div>
+
+<script src="assets/unfurl.js?v=2026-12f"></script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+  const sheet = document.getElementById("sheet");
+  const hunt = document.getElementById("hunt");
+  const huntText = document.getElementById("huntText");
+  const reticle = document.getElementById("reticle");
+  const again = document.getElementById("again");
+  const paint = document.getElementById("paint");
+
+  const film = new Unfurl(paint);
+  window.__film = film;
+  let raf = null, mindar = null, anchor = null, camera = null, THREE = null;
+  let playing = false, tracked = false;
+
+  window.addEventListener("resize", () => film.resize());
+
+  function loop(t) {
+    raf = requestAnimationFrame(loop);
+    if (!playing) return;
+    // while the card is still being tracked, the ring sits on it
+    if (tracked && anchor && camera && THREE) {
+      const p = new THREE.Vector3(0, 0, 0).applyMatrix4(anchor.group.matrixWorld).project(camera);
+      const e = new THREE.Vector3(0.5, 0, 0).applyMatrix4(anchor.group.matrixWorld).project(camera);
+      const x = (p.x + 1) / 2 * film.w, y = (1 - p.y) / 2 * film.h;
+      const ex = (e.x + 1) / 2 * film.w, ey = (1 - e.y) / 2 * film.h;
+      const r = Math.hypot(ex - x, ey - y) * 0.86;
+      if (isFinite(x) && isFinite(y) && r > 10) film.setAnchor({ x, y, r });
+    }
+    film.draw(t);
+  }
+
+  function play() {
+    playing = true;
+    film.resize();
+    film.start(film.anchor);
+    hunt.classList.remove("on");
+    reticle.classList.remove("on");
+    again.classList.add("on");
+    film.onDone = () => { playing = true; };   // hold the last frame
+    if (!raf) raf = requestAnimationFrame(loop);
+  }
+
+  again.addEventListener("click", () => { film.start(film.anchor); });
+
+  document.getElementById("demo").addEventListener("click", () => {
+    sheet.classList.add("gone");
+    film.setAnchor({ x: innerWidth / 2, y: innerHeight / 2, r: Math.min(innerWidth, innerHeight) * 0.3 });
+    play();
+  });
+
+  document.getElementById("go").addEventListener("click", async () => {
+    const goText = document.getElementById("goText");
+    goText.textContent = "Starting…";
+    try {
+      const three = await import("three");
+      THREE = three;
+      const { MindARThree } = await import("https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js");
+      mindar = new MindARThree({
+        container: document.getElementById("stage"),
+        imageTargetSrc: "assets/card.mind",
+        uiScanning: false,
+        uiLoading: false,
+        filterMinCF: 0.0001,
+        filterBeta: 0.01
+      });
+      camera = mindar.camera;
+      anchor = mindar.addAnchor(0);
+
+      anchor.onTargetFound = () => {
+        tracked = true;
+        if (!playing) play();
+      };
+      anchor.onTargetLost = () => { tracked = false; };   // the film carries on without it
+
+      sheet.classList.add("gone");
+      hunt.classList.add("on");
+      reticle.classList.add("on");
+      await mindar.start();
+      if (!raf) raf = requestAnimationFrame(loop);
+
+      // if the card never turns up, offer the film anyway
+      setTimeout(() => {
+        if (!playing) huntText.textContent = "Still looking — fill the frame with the circle";
+      }, 7000);
+      setTimeout(() => {
+        if (!playing) {
+          huntText.textContent = "No card? Tap to play it anyway";
+          hunt.style.pointerEvents = "auto";
+          hunt.addEventListener("click", () => {
+            film.setAnchor({ x: innerWidth / 2, y: innerHeight / 2, r: Math.min(innerWidth, innerHeight) * 0.3 });
+            play();
+          }, { once: true });
+        }
+      }, 14000);
+    } catch (err) {
+      window.__scanError = (err && (err.message || err.name)) || String(err);
+      document.getElementById("title").textContent = "The camera didn’t open";
+      document.getElementById("blurb").textContent =
+        "Your browser blocked it, or there is no camera here. The film plays fine on its own.";
+      document.getElementById("note").textContent = "";
+      goText.textContent = "Try again";
+    }
+  });
+</script>
+</body>
+</html>

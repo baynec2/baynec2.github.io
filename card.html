@@ -60,6 +60,7 @@
     .codon h2{font-family:'Fraunces',serif;font-weight:400;font-size:24px;margin:0 0 6px}
     .codon>p{margin:0 0 16px;color:var(--soft);font-size:15px}
     .cbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .cbtns a.cbtn{text-decoration:none}
     .cbtn{display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;font-size:15px;
       color:var(--ink);background:#0f2234;border:1px solid var(--line);border-radius:12px;padding:13px 12px;cursor:pointer;
       -webkit-tap-highlight-color:transparent}
@@ -145,6 +146,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 10h4M6 14h8"/></svg>
         Decode my card
       </button>
+      <a class="cbtn" href="scan.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.6"/></svg>
+        Unfurl it in AR
+      </a>
       <button type="button" class="cbtn" data-act="camera">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.4"/></svg>
         Scan a sequence
