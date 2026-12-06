@@ -83,7 +83,6 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.4"/></svg>
         <span id="goText">Start the camera</span>
       </button>
-      <button class="btn ghost" id="demo">Without the camera</button>
     </div>
   </div>
 </div>
@@ -136,12 +135,6 @@
 
   again.addEventListener("click", () => { film.start(film.anchor); });
 
-  document.getElementById("demo").addEventListener("click", () => {
-    sheet.classList.add("gone");
-    film.setAnchor({ x: innerWidth / 2, y: innerHeight / 2, r: Math.min(innerWidth, innerHeight) * 0.3 });
-    play();
-  });
-
   document.getElementById("go").addEventListener("click", async () => {
     const goText = document.getElementById("goText");
     goText.textContent = "Starting…";
@@ -176,16 +169,6 @@
       setTimeout(() => {
         if (!playing) huntText.textContent = "Fill the frame with the circle";
       }, 7000);
-      setTimeout(() => {
-        if (!playing) {
-          huntText.textContent = "Tap to play it anyway";
-          hunt.style.pointerEvents = "auto";
-          hunt.addEventListener("click", () => {
-            film.setAnchor({ x: innerWidth / 2, y: innerHeight / 2, r: Math.min(innerWidth, innerHeight) * 0.3 });
-            play();
-          }, { once: true });
-        }
-      }, 14000);
     } catch (err) {
       window.__scanError = (err && (err.message || err.name)) || String(err);
       document.getElementById("title").textContent = "The camera didn’t open";
