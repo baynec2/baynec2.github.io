@@ -15,11 +15,12 @@
     var btn = document.getElementById("next");
     if (!img || !cap || !btn) return;
     var i = 0;
-    var narrow = window.matchMedia("(max-width: 900px)").matches;
 
     btn.addEventListener("click", function () {
       i = (i + 1) % photos.length;
       var p = photos[i];
+      // checked per click, so rotating the phone picks the right size
+      var narrow = window.matchMedia("(max-width: 900px)").matches;
       var url = narrow && p.small ? p.small : p.src;
       btn.disabled = true;
       img.style.opacity = 0;
