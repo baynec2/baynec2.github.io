@@ -242,22 +242,33 @@ html{overflow-x:clip}
 
 /* ---------- About: the map that follows the timeline ---------- */
 .atlas{position:sticky;top:40px;display:grid;gap:22px}
-.map{position:relative;background:#081623;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;padding:0}
+.map{position:relative;background:#081a29;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;padding:0}
 .map svg{width:100%;height:auto;display:block;aspect-ratio:1000/546}
 .mapz{transform-origin:0 0;transition:transform 1.1s cubic-bezier(.42,0,.18,1)}
-.land{fill:#0e2335;stroke:#2c5473;stroke-width:2;stroke-linejoin:round}
-.borders{fill:none;stroke:#1d3d55;stroke-width:1;stroke-linejoin:round}
+.land{fill:#132c42;stroke:#4d86aa;stroke-width:1.6;stroke-linejoin:round}
+.borders{fill:none;stroke:#2a5676;stroke-width:1;stroke-linejoin:round}
 .route .seg{fill:none;stroke:var(--cy);stroke-width:3;stroke-linecap:round;opacity:.9;
  stroke-dasharray:var(--len,0);stroke-dashoffset:var(--len,0);transition:stroke-dashoffset 1.1s cubic-bezier(.42,0,.18,1)}
 .route .seg.on{stroke-dashoffset:0}
+/* close in, the route is just a line leaving the frame: let it recede */
+.map.close .route{opacity:.3}
+.map.close .pin:not(.on){opacity:.25}
+.route,.pin{transition:opacity .6s ease}
 .pin{transform-box:fill-box;transform-origin:center;transform:scale(var(--inv,1))}
 .pin .halo{fill:var(--cy);opacity:0;transition:opacity .5s}
 .pin .dot{fill:var(--bg);stroke:var(--cy);stroke-width:3;transition:fill .4s,stroke .4s}
 .pin.seen .dot{fill:var(--cy)}
 .pin.on .dot{fill:var(--am);stroke:var(--am)}
 .pin.on .halo{fill:var(--am);opacity:.18}
-.map-cap{position:absolute;left:14px;bottom:12px;margin:0;font-size:13px;font-weight:600;color:#dce7ef;
- background:rgba(4,12,22,.6);backdrop-filter:blur(6px);padding:6px 12px;border-radius:999px}
+.lab{opacity:0;transition:opacity .55s ease}
+.lab.on{opacity:1}
+.lab .l1{font-family:'Fraunces',serif;font-weight:500;font-size:34px;fill:#f4f8fb;paint-order:stroke;
+ stroke:rgba(5,16,26,.9);stroke-width:7;stroke-linejoin:round}
+.lab .l2{font-family:'Manrope',system-ui,sans-serif;font-weight:600;font-size:21px;letter-spacing:.02em;fill:var(--am);
+ paint-order:stroke;stroke:rgba(5,16,26,.9);stroke-width:6;stroke-linejoin:round;opacity:0;transition:opacity .5s ease}
+.lab.deep .l2{opacity:1}
+.fade{position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(102% 96% at 50% 50%,rgba(8,26,41,0) 34%,rgba(8,26,41,.55) 70%,rgba(8,26,41,.93) 92%,rgba(8,26,41,1) 100%)}
 .atlas .me{position:static;margin:0}
 .atlas .me img{aspect-ratio:4/3}
 @media(max-width:860px){.atlas{position:static;grid-template-columns:1fr;gap:18px}.atlas .me{max-width:320px}}

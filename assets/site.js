@@ -51,7 +51,7 @@
 
     var W = parseFloat(map.getAttribute("data-w"));
     var H = parseFloat(map.getAttribute("data-h"));
-    var cap = document.querySelector("[data-map-cap]");
+    var labels = Array.prototype.slice.call(document.querySelectorAll(".lab"));
     var pins = {};
     Array.prototype.forEach.call(document.querySelectorAll(".pin"), function (p) {
       pins[p.getAttribute("data-city")] = p;
@@ -81,6 +81,16 @@
                                (H / 2 - k * cy).toFixed(1) + "px) scale(" + k + ")";
       // pins keep their size however far in the map is zoomed
       zoomed.style.setProperty("--inv", (1 / k).toFixed(4));
+      map.classList.toggle("close", k >= 3);
+      // labels sit on the map but keep their size, and the second line
+      // only earns its place once the map is in close
+      labels.forEach(function (l) {
+        l.setAttribute("transform", "translate(" + l.getAttribute("data-x") + " " +
+          l.getAttribute("data-y") + ") scale(" + (1 / k).toFixed(4) + ")");
+        var mine = l.getAttribute("data-city") === city;
+        l.classList.toggle("on", mine);
+        l.classList.toggle("deep", mine && k >= 3);
+      });
       var reached = order.indexOf(city);
       order.forEach(function (id, n) {
         var p = pins[id];
@@ -89,7 +99,6 @@
         p.classList.toggle("on", n === reached);
       });
       segs.forEach(function (s, n) { s.classList.toggle("on", n < reached); });
-      if (cap) cap.textContent = li.getAttribute("data-place") || city;
     }
 
     if (!("IntersectionObserver" in window)) { show(0); return; }
