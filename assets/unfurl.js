@@ -212,7 +212,10 @@
       cx.translate(lerp(rp.x, tg.x, e), lerp(rp.y, tg.y, e));
       cx.rotate(rot);
       cx.scale(sz, sz);
-      cx.globalAlpha = (1 - ease(pGather) * 0.82) * lerp(0.75, 1, e);
+      var lit = readAt(pRead, Math.floor(i / 3), nC);
+      var settled = ease(clamp(pUnwind * 1.4 - 0.4, 0, 1));
+      var dim = lerp(1, lerp(0.4, 1, lit), settled);
+      cx.globalAlpha = (1 - ease(pGather) * 0.82) * lerp(0.75, 1, e) * dim;
       cx.fillStyle = INK;
       cx.fillText(SEQ[i], 0, 0);
       cx.restore();
@@ -261,7 +264,7 @@
       if (speaks(k)) {
         if (pGather > 0) {
           var tgt = line.letters[li];
-          eg = ease(clamp(pGather * 1.6 - (k / nC) * 0.5, 0, 1));
+          eg = ease(clamp(pGather * 2 - (k / nC), 0, 1));
           ax = lerp(ax, tgt.x, eg);
           ay = lerp(ay, line.y, eg);
           asz = lerp(asz, line.fs, eg);
