@@ -4,11 +4,11 @@
 (function (root) {
   "use strict";
 
-  var SEQ = "ATGCACATCCGCGAGATGGAGATCGCCATGGCCAGCTGCATCGAGAACACCATCAGCACCTGA";
+  var SEQ = "ATGGACGAGTTCATCAACATCACCGAGCTGTACCACATCCGCGAGTGCCACGCCCGCCTGATCGAGTGA";
   var B = "TCAG";
   var AA = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG";
   var CY = "#36b6d1", AM = "#f2b24c", INK = "#eef3f8", DIM = "#7489a0";
-  var LINE = "HIRE ME, I AM A SCIENTIST";
+  var LINE = "DEFINITELY HIRE CHARLIE";
 
   function aa(c) {
     var i = B.indexOf(c[0]), j = B.indexOf(c[1]), k = B.indexOf(c[2]);
@@ -79,13 +79,14 @@
 
   Unfurl.prototype.setAnchor = function (a) { this.anchor = a; };
 
-  // where base i lives once the ring has opened: three rows of 21
+  // where base i lives once the ring has opened: three rows of whole
+  // codons, the last row short if the gene does not divide by three
   Unfurl.prototype.layout = function () {
-    var perRow = 21, rows = 3;
+    var rows = 3, perCodons = Math.ceil(SEQ.length / 3 / rows), perRow = perCodons * 3;
     var pad = Math.min(this.w, 620) * 0.06;
     var usable = Math.min(this.w, 620) - pad * 2;
     var gap = usable * 0.012;                       // between codons
-    var cell = (usable - gap * 6) / perRow;
+    var cell = (usable - gap * (perCodons - 1)) / perRow;
     var size = Math.min(cell * 0.95, 26);
     var rowGap = Math.max(size * 5.0, 82);
     var x0 = (this.w - usable) / 2;
@@ -118,6 +119,10 @@
       widths.push(cw); total += cw;
     }
     cx.restore();
+    // and shrink it, if it would run off the edges of a narrow screen
+    var fit = Math.min(1, this.w * 0.88 / total);
+    fs *= fit; total *= fit;
+    for (i = 0; i < widths.length; i++) widths[i] *= fit;
     var x = this.w / 2 - total / 2, items = [], letters = [];
     for (i = 0; i < LINE.length; i++) {
       var it = { ch: LINE[i], x: x + widths[i] / 2 };
@@ -132,7 +137,7 @@
 
   // The ring opens at ATG and unrolls. The break stays put while the rest of
   // the strand swings out, the arc it still subtends closing from a full turn
-  // to nothing, so at u = 1 it is a straight line of the same 63 letters.
+  // to nothing, so at u = 1 it is a straight line of the same letters.
   Unfurl.prototype.strandPos = function (i, n, now, u, L) {
     var a = this.anchor;
     var cx = a ? a.x : this.w / 2;
