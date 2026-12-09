@@ -18,8 +18,11 @@
       font-family:'Manrope',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
     :focus-visible{outline:2px solid var(--am);outline-offset:3px;border-radius:999px}
 
-    #stage{position:fixed;inset:0}
-    #stage video,#stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:cover}
+    /* MindAR sizes and places the video and its canvas itself, and its
+       camera only lines up with the picture if that is left alone */
+    #stage{position:fixed;inset:0;overflow:hidden}
+    /* drawn between the camera picture (z -2) and the lifted card */
+    #veil{position:absolute;inset:0;z-index:-1;background:var(--bg);opacity:0;pointer-events:none}
     #paint{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
 
     .sheet{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:26px;
@@ -60,7 +63,7 @@
 </head>
 <body>
 
-<div id="stage"></div>
+<div id="stage"><div id="veil"></div></div>
 <canvas id="paint"></canvas>
 
 <div class="reticle" id="reticle"><i></i></div>
@@ -87,7 +90,7 @@
   </div>
 </div>
 
-<script src="assets/unfurl.js?v=2026-12k"></script>
+<script src="assets/unfurl.js?v=2026-12l"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
@@ -99,51 +102,226 @@
   const reticle = document.getElementById("reticle");
   const again = document.getElementById("again");
   const paint = document.getElementById("paint");
+  const veil = document.getElementById("veil");
+  const stage = document.getElementById("stage");
+
+  // The ring of letters on the card, as a fraction of the target's width
+  // (the centres of the letters). The drawn copy uses the same number.
+  const RING = 0.433;
+  const LIFT = 1.35;            // seconds from lying on the card to flat on the screen
 
   const film = new Unfurl(paint);
   window.__film = film;
   let raf = null, mindar = null, anchor = null, camera = null, THREE = null;
-  let playing = false, tracked = false;
+  let mode = "idle";            // idle -> hunting -> lifting -> playing
+  let seenAt = 0, hist = [], lift = null;
 
   window.addEventListener("resize", () => film.resize());
 
-  function loop(t) {
-    raf = requestAnimationFrame(loop);
-    if (!playing) return;
-    // while the card is still being tracked, the ring sits on it
-    if (tracked && anchor && camera && THREE) {
-      const p = new THREE.Vector3(0, 0, 0).applyMatrix4(anchor.group.matrixWorld).project(camera);
-      const e = new THREE.Vector3(0.5, 0, 0).applyMatrix4(anchor.group.matrixWorld).project(camera);
-      const x = (p.x + 1) / 2 * film.w, y = (1 - p.y) / 2 * film.h;
-      const ex = (e.x + 1) / 2 * film.w, ey = (1 - e.y) / 2 * film.h;
-      const r = Math.hypot(ex - x, ey - y) * 0.86;
-      if (isFinite(x) && isFinite(y) && r > 10) film.setAnchor({ x, y, r });
-    }
-    film.draw(t);
+  // where the ring ends up: the middle of the screen, big enough to read
+  function flatRing() {
+    return { x: film.w / 2, y: film.h / 2, r: Math.min(film.w * 0.42, film.h * 0.3) };
   }
 
-  function play() {
-    playing = true;
-    film.resize();
-    film.start(film.anchor);
+  // a point on the card (target widths, from its middle) on the screen, in css px
+  function onScreen(M, x, y) {
+    const v = new THREE.Vector3(x, y, 0).applyMatrix4(M).project(camera);
+    return { x: (v.x + 1) / 2 * film.w, y: (1 - v.y) / 2 * film.h };
+  }
+
+  // Wait for the card to hold still before lifting it, so the frozen frame
+  // and the tracked pose agree; take it anyway if the hand never settles.
+  function watch(now) {
+    const M = anchor.group.matrix;
+    const c = onScreen(M, 0, 0), e = onScreen(M, RING, 0);
+    hist.push({ t: now, x: c.x, y: c.y, r: Math.hypot(e.x - c.x, e.y - c.y) });
+    while (hist.length && now - hist[0].t > 300) hist.shift();
+    const last = hist[hist.length - 1];
+    let drift = 0;
+    for (const h of hist) drift = Math.max(drift, Math.hypot(h.x - last.x, h.y - last.y) + Math.abs(h.r - last.r));
+    const held = now - seenAt;
+    if ((held > 450 && drift < Math.min(film.w, film.h) * 0.012) || held > 1800) capture(now);
+  }
+
+  // How dark the card is and how bright its ink, from the frozen frame, so
+  // the photo can be pushed to clean ink on the page colour as it lifts.
+  function levels(img, vw, vh, cap, vid) {
+    const L = [];
+    for (let k = 0; k < 900; k++) {
+      const r = 0.5 * Math.sqrt((k + 0.5) / 900), a = k * 2.39996;
+      const p = new THREE.Vector4(r * Math.cos(a), r * Math.sin(a), 0, 1).applyMatrix4(cap);
+      const sx = (p.x / p.w + 1) / 2 * film.w, sy = (1 - p.y / p.w) / 2 * film.h;
+      const px = Math.round((sx - vid.x) / vid.z * vw), py = Math.round((sy - vid.y) / vid.w * vh);
+      if (px < 0 || py < 0 || px >= vw || py >= vh) continue;
+      const o = (py * vw + px) * 4;
+      L.push((0.2126 * img[o] + 0.7152 * img[o + 1] + 0.0722 * img[o + 2]) / 255);
+    }
+    L.sort((a, b) => a - b);
+    let bg = L[Math.floor(L.length * 0.5)], fg = L[Math.floor(L.length * 0.97)];
+    if (!(fg - bg > 0.08)) { bg = 0.2; fg = 0.8; }
+    return { bg, fg };
+  }
+
+  const VERT = `
+    uniform mat4 uCap;
+    varying vec4 vCap;
+    varying vec2 vLocal;
+    void main() {
+      vLocal = position.xy;
+      vCap = uCap * vec4(position, 1.0);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`;
+  const FRAG = `
+    uniform sampler2D uTex;
+    uniform vec4 uVid;      // the video's box on the screen: x, y, w, h (css px)
+    uniform vec2 uSize;     // the screen, css px
+    uniform float uLv, uBg, uFg, uOp;
+    uniform vec3 uPage, uInk;
+    varying vec4 vCap;
+    varying vec2 vLocal;
+    void main() {
+      // where this bit of the card was in the frame when it was frozen
+      vec2 ndc = vCap.xy / vCap.w;
+      vec2 scr = vec2((ndc.x + 1.0) * 0.5 * uSize.x, (1.0 - ndc.y) * 0.5 * uSize.y);
+      vec2 uv = (scr - uVid.xy) / uVid.zw;
+      vec3 photo = texture2D(uTex, vec2(uv.x, 1.0 - uv.y)).rgb;
+      float l = dot(photo, vec3(0.2126, 0.7152, 0.0722));
+      float ink = smoothstep(uBg + (uFg - uBg) * 0.22, uBg + (uFg - uBg) * 0.72, l);
+      vec3 col = mix(photo, mix(uPage, uInk, ink), uLv);
+      // only the disc lifts; the rest of the card stays behind in the dark
+      float d = length(vLocal);
+      float a = 1.0 - smoothstep(0.47, 0.53, d);
+      gl_FragColor = vec4(col, a * uOp);
+    }`;
+
+  function capture(now) {
+    mode = "lifting";
     hunt.classList.remove("on");
     reticle.classList.remove("on");
-    again.classList.add("on");
-    film.onDone = () => { playing = true; };   // hold the last frame
-    if (!raf) raf = requestAnimationFrame(loop);
+
+    const v = mindar.video, vw = v.videoWidth, vh = v.videoHeight;
+    const frame = document.createElement("canvas");
+    frame.width = vw; frame.height = vh;
+    const g = frame.getContext("2d", { willReadFrequently: true });
+    g.drawImage(v, 0, 0, vw, vh);
+
+    const sr = stage.getBoundingClientRect(), vr = v.getBoundingClientRect();
+    const vid = new THREE.Vector4(vr.left - sr.left, vr.top - sr.top, vr.width, vr.height);
+
+    const M0 = anchor.group.matrix.clone();
+    camera.updateMatrixWorld();
+    const cap = new THREE.Matrix4()
+      .multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(M0);
+    const lv = levels(g.getImageData(0, 0, vw, vh).data, vw, vh, cap, vid);
+
+    // from the pose it was found in to flat, upright and in the middle,
+    // at the same distance, sized so the ring meets the drawn one
+    const p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), s0 = new THREE.Vector3();
+    M0.decompose(p0, q0, s0);
+    const d = Math.max(-p0.z, 1e-6);
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const fr = flatRing();
+    const s1 = fr.r / (film.h / 2) * d * tanHalf / RING;
+
+    const tex = new THREE.CanvasTexture(frame);
+    tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: FRAG,
+      transparent: true, depthTest: false, depthWrite: false,
+      uniforms: {
+        uTex: { value: tex }, uCap: { value: cap }, uVid: { value: vid },
+        uSize: { value: new THREE.Vector2(film.w, film.h) },
+        uLv: { value: 0 }, uBg: { value: lv.bg }, uFg: { value: lv.fg }, uOp: { value: 1 },
+        // straight sRGB: the shader writes its colours untouched, like the photo
+        uPage: { value: new THREE.Vector3(0x07 / 255, 0x12 / 255, 0x1d / 255) },
+        uInk: { value: new THREE.Vector3(0xee / 255, 0xf3 / 255, 0xf8 / 255) }
+      }
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), mat);
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.copy(M0);
+    const scene = new THREE.Scene();
+    scene.add(mesh);
+
+    lift = { t0: now, p0, q0, s0: s0.x, d, s1, mesh, mat, tex, scene,
+             p1: new THREE.Vector3(0, 0, -d), q1: new THREE.Quaternion(), handed: false };
   }
 
-  again.addEventListener("click", () => { film.start(film.anchor); });
+  function easeIO(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function clamp01(t) { return t < 0 ? 0 : (t > 1 ? 1 : t); }
+
+  function drawLift(now) {
+    const t = (now - lift.t0) / 1000;
+    const e = easeIO(clamp01(t / LIFT));
+    const p = lift.p0.clone().lerp(lift.p1, e);
+    p.z += lift.d * 0.12 * Math.sin(Math.PI * e);      // it comes up off the card a little
+    const q = lift.q0.clone().slerp(lift.q1, e);
+    const sc = lift.s0 + (lift.s1 - lift.s0) * e;
+    lift.mesh.matrix.compose(p, q, new THREE.Vector3(sc, sc, sc));
+
+    veil.style.opacity = clamp01(t / 0.7).toFixed(3);
+    lift.mat.uniforms.uLv.value = clamp01((t - 0.15) / 0.85);
+
+    if (t >= LIFT && !lift.handed) {
+      lift.handed = true;
+      mode = "playing";
+      film.start(flatRing());
+      again.classList.add("on");
+    }
+    if (lift.handed) {
+      // the drawn card fades in on top; the photo goes once it is mostly there
+      const a = film.artIn(now);
+      const s = clamp01((a - 0.3) / 0.7);
+      lift.mat.uniforms.uOp.value = 1 - s * s * (3 - 2 * s);
+      if (a >= 1) { endLift(); return; }
+    }
+    mindar.renderer.render(lift.scene, camera);
+  }
+
+  function endLift() {
+    mindar.renderer.clear();
+    lift.mesh.geometry.dispose(); lift.mat.dispose(); lift.tex.dispose();
+    lift = null;
+    // the camera has done its job; let it go
+    try { mindar.stop(); } catch (e) {}
+  }
+
+  function loop(t) {
+    raf = requestAnimationFrame(loop);
+    if (mode === "hunting" && anchor && anchor.visible) watch(t);
+    if (lift) drawLift(t);
+    if (mode === "playing") film.draw(t);
+  }
+
+  again.addEventListener("click", () => { film.start(flatRing()); });
+
+  // ?demo plays the film from the flat card, without a camera;
+  // ?demo=4.2 holds it at 4.2 seconds in, for looking at one frame
+  const demo = new URLSearchParams(location.search).get("demo");
+  if (demo !== null) {
+    sheet.classList.add("gone");
+    veil.style.opacity = "1";
+    film.resize();
+    mode = "playing";
+    film.start(flatRing());
+    again.classList.add("on");
+    const hold = parseFloat(demo);
+    if (isFinite(hold)) {
+      const draw = film.draw.bind(film);
+      film.draw = (t) => { film.t0 = t - hold * 1000; return draw(t); };
+    }
+    raf = requestAnimationFrame(loop);
+  }
 
   document.getElementById("go").addEventListener("click", async () => {
     const goText = document.getElementById("goText");
     goText.textContent = "Starting…";
     try {
-      const three = await import("three");
-      THREE = three;
+      THREE = await import("three");
       const { MindARThree } = await import("https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js");
       mindar = new MindARThree({
-        container: document.getElementById("stage"),
+        container: stage,
         imageTargetSrc: "assets/card.mind?v=2026-12g",
         uiScanning: false,
         uiLoading: false,
@@ -152,22 +330,18 @@
       });
       camera = mindar.camera;
       anchor = mindar.addAnchor(0);
-
-      anchor.onTargetFound = () => {
-        tracked = true;
-        if (!playing) play();
-      };
-      anchor.onTargetLost = () => { tracked = false; };   // the film carries on without it
+      anchor.onTargetFound = () => { seenAt = performance.now(); hist = []; };
 
       sheet.classList.add("gone");
       hunt.classList.add("on");
       reticle.classList.add("on");
       await mindar.start();
+      film.resize();
+      mode = "hunting";
       if (!raf) raf = requestAnimationFrame(loop);
 
-      // if the card never turns up, offer the film anyway
       setTimeout(() => {
-        if (!playing) huntText.textContent = "Fill the frame with the circle";
+        if (mode === "hunting") huntText.textContent = "Fill the frame with the circle";
       }, 7000);
     } catch (err) {
       window.__scanError = (err && (err.message || err.name)) || String(err);

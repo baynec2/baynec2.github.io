@@ -1,6 +1,7 @@
 /* The gene on the front of my card, unfurling.
-   Ring -> three rows -> read codon by codon -> the sentence it spells.
-   Pure 2D canvas, so it can play over a camera feed or on its own. */
+   Card art -> ring opens -> three rows -> read codon by codon -> the
+   sentence it spells. Pure 2D canvas. It starts as a drawn copy of the
+   card front, so the photo lifted off the real card can hand over to it. */
 (function (root) {
   "use strict";
 
@@ -9,6 +10,25 @@
   var AA = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG";
   var CY = "#36b6d1", AM = "#f2b24c", INK = "#eef3f8", DIM = "#7489a0";
   var LINE = "DEFINITELY HIRE CHARLIE";
+
+  // How the front of the card is laid out, so the drawn copy lands on the
+  // photo of the real one. Clockwise from the top: 5′, a gap, the gene,
+  // a gap, 3′, each in its own slot. Sizes are fractions of the ring's
+  // radius (the centres of the letters).
+  var CARD = {
+    slots: SEQ.length + 6,
+    first: 3,               // the slot ATG's A sits in
+    font: 0.072,            // letter size
+    mono: 0.00408,          // monogram units -> px, per px of radius
+    monoC: [86, 120]        // the monogram's middle, in its own units
+  };
+  var MONO = [
+    "M136 14 C110 4 84 6 76 30 C72 44 72 60 71 80 L66.1 233",
+    "M130.16 107.00 A66 66 0 1 0 130.16 173.00",
+    "M70 153 C94 136 152 130 162 180 C169 216 138 236 112 233 C98 231 88 228 84 222",
+    "M44 122 L112 122"
+  ];
+  var SANS = "600 {px}px Helvetica, Arial, sans-serif";
 
   function aa(c) {
     var i = B.indexOf(c[0]), j = B.indexOf(c[1]), k = B.indexOf(c[2]);
@@ -25,13 +45,13 @@
 
   // timeline, in seconds
   var T = {
-    ring:   [0.0, 0.9],   // sitting on the card
-    unwind: [0.7, 3.1],   // opens at ATG, straightens, folds into three rows
-    read:   [3.2, 6.4],   // each codon is read in turn, and gives up its letter
-    mark:   [6.5, 7.2],   // the start codon is struck out
-    gather: [7.3, 8.8]    // what is left closes up into the sentence
+    art:    [0.0, 0.45],  // the drawn card fades in over the photo of it
+    unwind: [1.0, 3.4],   // opens at ATG, straightens, folds into three rows
+    read:   [3.5, 6.7],   // each codon is read in turn, and gives up its letter
+    mark:   [6.8, 7.5],   // the start codon is struck out
+    gather: [7.6, 9.1]    // what is left closes up into the sentence
   };
-  var END = 11.0;
+  var END = 11.3;
 
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
@@ -78,6 +98,20 @@
   };
 
   Unfurl.prototype.setAnchor = function (a) { this.anchor = a; };
+
+  // how far the drawn card has faded in, so the photo can go as it arrives
+  Unfurl.prototype.artIn = function (nowMs) {
+    return clamp(((nowMs - this.t0) / 1000 - T.art[0]) / (T.art[1] - T.art[0]), 0, 1);
+  };
+
+  Unfurl.prototype.ring = function () {
+    var a = this.anchor;
+    return {
+      x: a ? a.x : this.w / 2,
+      y: a ? a.y : this.h / 2,
+      r: a ? a.r : Math.min(this.w * 0.42, this.h * 0.3)
+    };
+  };
 
   // where base i lives once the ring has opened: three rows of whole
   // codons, the last row short if the gene does not divide by three
@@ -138,11 +172,10 @@
   // The ring opens at ATG and unrolls. The break stays put while the rest of
   // the strand swings out, the arc it still subtends closing from a full turn
   // to nothing, so at u = 1 it is a straight line of the same letters.
-  Unfurl.prototype.strandPos = function (i, n, now, u, L) {
-    var a = this.anchor;
-    var cx = a ? a.x : this.w / 2;
-    var cy = a ? a.y : this.h / 2;
-    var r0 = a ? a.r : Math.min(this.w, this.h) * 0.3;
+  // fc is where the letter sits round the card (0..1 clockwise from the
+  // top), fu where it ends up along the straight strand (0..1).
+  Unfurl.prototype.strandPos = function (fc, fu, n, u, L) {
+    var rg = this.ring(), cx = rg.x, cy = rg.y, r0 = rg.r;
 
     var lineLen = Math.min(this.w * 0.88, n * L.cell * 0.62);
     // The strand draws in early. A half-open arc of the ring's full
@@ -151,7 +184,10 @@
     var sh = clamp(u / 0.45, 0, 1);
     var len = lerp(2 * Math.PI * r0, lineLen, sh * sh * (3 - 2 * sh));
     var theta = 2 * Math.PI * (1 - u);              // what it still subtends
-    var s = ((i + 0.5) / n) * len;                  // how far along the strand
+    // on the card the letters keep the card's spacing, gap and all; they
+    // even out as the strand straightens
+    var even = clamp(u / 0.6, 0, 1);
+    var s = lerp(fc, fu, even * even * (3 - 2 * even)) * len;
     var fold = L.y0 + L.rowGap;                     // the middle row
     var x, y, rot;
 
@@ -159,7 +195,7 @@
       x = cx + s; y = cy; rot = 0;
     } else {
       var R = len / theta;
-      var al = s / R + span(now, "ring") * 0.22 * (1 - u);
+      var al = s / R;
       // how tall the arc stands, so it can be held in the middle of the frame
       var extent = 2 * R * Math.pow(Math.sin(Math.min(theta, Math.PI) / 2), 2);
       x = cx + R * Math.sin(al);
@@ -186,6 +222,7 @@
     var cx = this.cx, L = this.layout(), n = SEQ.length, nC = PROT.length;
     cx.clearRect(0, 0, this.w, this.h);
 
+    var pArt = span(now, "art");
     var pUnwind = span(now, "unwind");
     var pRead = span(now, "read");
     var pMark = span(now, "mark");
@@ -236,16 +273,62 @@
     }
     cx.globalAlpha = 1;
 
+    // the card's own furniture: the monogram, and the 5′ and 3′ either side
+    // of the break. They are the card's, not the gene's, so they go first.
+    var rg = this.ring();
+    var cardSz = (CARD.font * rg.r) / L.size;     // card letters, against L.size
+    var sans = SANS.replace("{px}", L.size.toFixed(1));
+    var gone = ease(clamp(pUnwind / 0.3, 0, 1));
+    if (gone < 1 && pArt > 0) {
+      if (!this._mono && root.Path2D) this._mono = MONO.map(function (d) { return new Path2D(d); });
+      if (this._mono) {
+        var ms = CARD.mono * rg.r * (1 - 0.12 * gone);
+        cx.save();
+        cx.globalAlpha = pArt * (1 - gone);
+        cx.translate(rg.x, rg.y);
+        cx.scale(ms, ms);
+        cx.translate(-CARD.monoC[0], -CARD.monoC[1]);
+        cx.strokeStyle = INK;
+        cx.lineWidth = 7;
+        cx.lineCap = "round";
+        cx.lineJoin = "round";
+        for (var mp = 0; mp < this._mono.length; mp++) cx.stroke(this._mono[mp]);
+        cx.restore();
+      }
+    }
+
     // the sequence itself: off the ring, straight, then folded into rows
     var uRoll = ease(clamp(pUnwind / 0.55, 0, 1));
     var fold = clamp((pUnwind - 0.55) / 0.45, 0, 1);
-    cx.font = mono;
+    // the card's lettering gives way to the reading font as the ring opens
+    var face = clamp(uRoll / 0.5, 0, 1);
+    face = face * face * (3 - 2 * face);
+
+    var primes = ["5", "\u2032", "3", "\u2032"];
+    var pSlot = [0, 1, n + 4, n + 5], pEven = [-2.5, -1.5, n + 1.5, n + 2.5];
+    var pa = pArt * (1 - ease(clamp(pUnwind / 0.25, 0, 1)));
+    if (pa > 0) {
+      cx.font = sans;
+      cx.fillStyle = INK;
+      for (var pi = 0; pi < 4; pi++) {
+        var pp = this.strandPos(pSlot[pi] / CARD.slots, pEven[pi] / n, n, uRoll, L);
+        var psz = lerp(cardSz, pp.scale, uRoll);
+        cx.save();
+        cx.translate(pp.x, pp.y);
+        cx.rotate(pp.rot);
+        cx.scale(psz, psz);
+        cx.globalAlpha = pa;
+        cx.fillText(primes[pi], 0, 0);
+        cx.restore();
+      }
+    }
+
     for (var i = 0; i < n; i++) {
       var tg = this.target(i, L);
-      var sp = this.strandPos(i, n, now, uRoll, L);
+      var sp = this.strandPos((CARD.first + i) / CARD.slots, (i + 0.5) / n, n, uRoll, L);
       // top row settles first, so the line stacks instead of sliding as one
       var uFold = ease(clamp(fold * 1.3 - Math.floor(i / L.perRow) * 0.15, 0, 1));
-      var sz = lerp(lerp(0.62, sp.scale, uRoll), 1, uFold);
+      var sz = lerp(lerp(cardSz, sp.scale, uRoll), 1, uFold);
 
       cx.save();
       cx.translate(lerp(sp.x, tg.x, uFold), lerp(sp.y, tg.y, uFold));
@@ -253,9 +336,18 @@
       cx.scale(sz, sz);
       var lit = readAt(pRead, Math.floor(i / 3), nC);
       var dim = lerp(1, lerp(0.4, 1, lit), uFold);
-      cx.globalAlpha = (1 - ease(pGather) * 0.82) * lerp(0.78, 1, uFold) * dim;
+      var al = pArt * (1 - ease(pGather) * 0.82) * lerp(lerp(1, 0.78, face), 1, uFold) * dim;
       cx.fillStyle = INK;
-      cx.fillText(SEQ[i], 0, 0);
+      if (face < 1) {
+        cx.font = sans;
+        cx.globalAlpha = al * (1 - face);
+        cx.fillText(SEQ[i], 0, 0);
+      }
+      if (face > 0) {
+        cx.font = mono;
+        cx.globalAlpha = al * face;
+        cx.fillText(SEQ[i], 0, 0);
+      }
       cx.restore();
     }
     cx.globalAlpha = 1;
