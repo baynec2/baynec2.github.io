@@ -103,7 +103,8 @@
   </div>
 </div>
 
-<script src="assets/unfurl.js?v=2026-12n"></script>
+<script src="assets/card-front.js?v=2026-12a"></script>
+<script src="assets/unfurl.js?v=2026-12p"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
@@ -121,8 +122,10 @@
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // The ring of letters on the card, as a fraction of the target's width
-  // (the centres of the letters). The drawn copy uses the same number.
-  const RING = 0.433;
+  // (the card's): MindAR measures the card in card widths, from its middle.
+  const CF = window.CARD_FRONT;
+  const RING = CF.R / CF.w;
+  const DISC = (CF.R + 12) / CF.w;   // just outside the letters: what lifts off
   const LIFT = 1.35;            // seconds from lying on the card to flat on the screen
 
   const film = new Unfurl(paint);
@@ -214,7 +217,7 @@
     film.cx.clearRect(0, 0, film.w, film.h);
     // it closes in on the printed ring as the card is found
     const snap = still ? 1 : 1 - Math.pow(1 - Math.min(1, held / 260), 3);
-    lockRing(M, 0.62 - 0.12 * snap, done, Math.min(1, held / 150));
+    lockRing(M, DISC * (1.3 - 0.2 * snap), done, Math.min(1, held / 150));
     if (done >= 1) capture(now);
   }
 
@@ -223,7 +226,7 @@
   function levels(img, vw, vh, cap, vid) {
     const L = [];
     for (let k = 0; k < 900; k++) {
-      const r = 0.5 * Math.sqrt((k + 0.5) / 900), a = k * 2.39996;
+      const r = DISC * Math.sqrt((k + 0.5) / 900), a = k * 2.39996;
       const p = new THREE.Vector4(r * Math.cos(a), r * Math.sin(a), 0, 1).applyMatrix4(cap);
       const sx = (p.x / p.w + 1) / 2 * film.w, sy = (1 - p.y / p.w) / 2 * film.h;
       const px = Math.round((sx - vid.x) / vid.z * vw), py = Math.round((sy - vid.y) / vid.w * vh);
@@ -231,10 +234,14 @@
       const o = (py * vw + px) * 4;
       L.push((0.2126 * img[o] + 0.7152 * img[o + 1] + 0.0722 * img[o + 2]) / 255);
     }
+    // mostly light means dark ink on a light card: turn it over, so the
+    // ink is always the bright end
     L.sort((a, b) => a - b);
+    const dark = L[Math.floor(L.length * 0.5)] > 0.5;
+    if (dark) { for (let i = 0; i < L.length; i++) L[i] = 1 - L[i]; L.reverse(); }
     let bg = L[Math.floor(L.length * 0.5)], fg = L[Math.floor(L.length * 0.97)];
     if (!(fg - bg > 0.08)) { bg = 0.2; fg = 0.8; }
-    return { bg, fg };
+    return { bg, fg, dark };
   }
 
   const VERT = `
@@ -250,8 +257,8 @@
     uniform sampler2D uTex;
     uniform vec4 uVid;      // the video's box on the screen: x, y, w, h (css px)
     uniform vec2 uSize;     // the screen, css px
-    uniform float uLv, uBg, uFg, uOp;
-    uniform vec3 uPage, uInk;
+    uniform float uInkT, uBgT, uBg, uFg, uOp, uDark, uDisc;
+    uniform vec3 uInk;
     varying vec4 vCap;
     varying vec2 vLocal;
     void main() {
@@ -261,12 +268,17 @@
       vec2 uv = (scr - uVid.xy) / uVid.zw;
       vec3 photo = texture2D(uTex, vec2(uv.x, 1.0 - uv.y)).rgb;
       float l = dot(photo, vec3(0.2126, 0.7152, 0.0722));
+      l = mix(l, 1.0 - l, uDark);   // dark ink on a light card: read it the other way up
       float ink = smoothstep(uBg + (uFg - uBg) * 0.22, uBg + (uFg - uBg) * 0.72, l);
-      vec3 col = mix(photo, mix(uPage, uInk, ink), uLv);
+      // the card itself goes clear, so the page shows through it, and the
+      // ink comes up to the page's ink: a dark-on-light card has to cross
+      // over somewhere, so the two are offset to keep the crossing short
+      vec3 col = mix(photo, uInk, uInkT * ink);
+      float keep = mix(1.0, ink, uBgT);
       // only the disc lifts; the rest of the card stays behind in the dark
       float d = length(vLocal);
-      float a = 1.0 - smoothstep(0.47, 0.53, d);
-      gl_FragColor = vec4(col, a * uOp);
+      float a = 1.0 - smoothstep(uDisc, uDisc * 1.1, d);
+      gl_FragColor = vec4(col, a * keep * uOp);
     }`;
 
   function capture(now) {
@@ -317,9 +329,9 @@
       uniforms: {
         uTex: { value: tex }, uCap: { value: cap }, uVid: { value: vid },
         uSize: { value: new THREE.Vector2(film.w, film.h) },
-        uLv: { value: 0 }, uBg: { value: lv.bg }, uFg: { value: lv.fg }, uOp: { value: 1 },
+        uInkT: { value: 0 }, uBgT: { value: 0 }, uBg: { value: lv.bg }, uFg: { value: lv.fg }, uOp: { value: 1 },
+        uDark: { value: lv.dark ? 1 : 0 }, uDisc: { value: DISC },
         // straight sRGB: the shader writes its colours untouched, like the photo
-        uPage: { value: new THREE.Vector3(0x07 / 255, 0x12 / 255, 0x1d / 255) },
         uInk: { value: new THREE.Vector3(0xee / 255, 0xf3 / 255, 0xf8 / 255) }
       }
     });
@@ -345,13 +357,17 @@
     const sc = lift.s0 + (lift.s1 - lift.s0) * e;
     lift.mesh.matrix.compose(p, q, new THREE.Vector3(sc, sc, sc));
 
-    veil.style.opacity = clamp01(t / 0.7).toFixed(3);
-    lift.mat.uniforms.uLv.value = clamp01((t - 0.15) / 0.85);
+    // the camera goes quickly, before the disc has moved far enough to
+    // uncover the printed card under it
+    veil.style.opacity = (1 - Math.pow(1 - clamp01(t / 0.4), 2)).toFixed(3);
+    const sm = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
+    lift.mat.uniforms.uBgT.value = sm((t - 0.3) / 0.3);
+    lift.mat.uniforms.uInkT.value = sm((t - 0.42) / 0.3);
 
     // the finished lock ring rides off with the disc, and goes
     if (!lift.handed) {
       film.cx.clearRect(0, 0, film.w, film.h);
-      if (t < 0.4) lockRing(lift.mesh.matrix, 0.5, 1, 1 - t / 0.4);
+      if (t < 0.4) lockRing(lift.mesh.matrix, DISC * 1.1, 1, 1 - t / 0.4);
     }
 
     if (t >= LIFT && !lift.handed) {
@@ -376,8 +392,13 @@
     try { mindar.stop(); } catch (e) {}
   }
 
+  // ?slow=6 runs everything six times slower, for looking at the lift
+  const SLOW = Math.max(1, parseFloat(new URLSearchParams(location.search).get("slow")) || 1);
+  let clock0 = null;
   function loop(t) {
     raf = requestAnimationFrame(loop);
+    if (clock0 === null) clock0 = t;
+    t = clock0 + (t - clock0) / SLOW;
     if (mode === "hunting" && anchor && anchor.visible) watch(t);
     if (lift) drawLift(t);
     if (mode === "playing") film.draw(t);
@@ -409,16 +430,25 @@
       const { MindARThree } = await import("https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js");
       mindar = new MindARThree({
         container: stage,
-        imageTargetSrc: "assets/card.mind?v=2026-12g",
+        imageTargetSrc: "assets/card.mind?v=2026-12h",
         uiScanning: false,
         uiLoading: false,
         filterMinCF: 0.0001,
         filterBeta: 0.01
       });
       camera = mindar.camera;
-      anchor = mindar.addAnchor(0);
-      anchor.onTargetFound = () => { seenAt = steadySince = performance.now(); hist = []; };
-      anchor.onTargetLost = () => { if (mode === "hunting") film.cx.clearRect(0, 0, film.w, film.h); };
+      // card.mind holds the card twice: as printed (dark ink on a light card)
+      // and inverted, so either stock is found
+      for (const i of [0, 1]) {
+        const a = mindar.addAnchor(i);
+        a.onTargetFound = () => {
+          if (mode !== "hunting") return;
+          anchor = a; seenAt = steadySince = performance.now(); hist = [];
+        };
+        a.onTargetLost = () => {
+          if (mode === "hunting" && anchor === a) film.cx.clearRect(0, 0, film.w, film.h);
+        };
+      }
 
       sheet.classList.add("gone");
       hunt.classList.add("on");

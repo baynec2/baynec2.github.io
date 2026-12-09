@@ -13,24 +13,12 @@
   var CY = "#36b6d1", AM = "#f2b24c", INK = "#eef3f8", SOFT = "#aebdcb";
   var LINE = "DEFINITELY HIRE CHARLIE";
 
-  // How the front of the card is laid out, so the drawn copy lands on the
-  // photo of the real one. Clockwise from the top: 5′, a gap, the gene,
-  // a gap, 3′, each in its own slot. Sizes are fractions of the ring's
-  // radius (the centres of the letters).
-  var CARD = {
-    slots: SEQ.length + 6,
-    first: 3,               // the slot ATG's A sits in
-    font: 0.072,            // letter size
-    mono: 0.00408,          // monogram units -> px, per px of radius
-    monoC: [86, 120]        // the monogram's middle, in its own units
-  };
-  var MONO = [
-    "M136 14 C110 4 84 6 76 30 C72 44 72 60 71 80 L66.1 233",
-    "M130.16 107.00 A66 66 0 1 0 130.16 173.00",
-    "M70 153 C94 136 152 130 162 180 C169 216 138 236 112 233 C98 231 88 228 84 222",
-    "M44 122 L112 122"
-  ];
-  var SANS = "600 {px}px Helvetica, Arial, sans-serif";
+  // The front of the card, cut from its print file (assets/card-front.js):
+  // the ring's glyphs clockwise from the top (5′, the gene, 3′) and the
+  // monogram, in the card's own units, measured from the middle of the ring.
+  var CF = root.CARD_FRONT;
+  var GENE0 = 2;                 // the glyph ATG's A is
+  var CAP = 10;                  // how tall the card's capitals are, in its units
   var SERIF = "400 {px}px Fraunces, Georgia, serif";
   var MONOF = "600 {px}px ui-monospace, SFMono-Regular, Menlo, monospace";
   function font(f, px) { return f.replace("{px}", px.toFixed(1)); }
@@ -47,6 +35,7 @@
   // ATG starts the gene, so its M is punctuation rather than message, and
   // shows as play; the last codon is the stop, and shows as stop.
   var START = 0, STOP = nC - 1;
+  var PRIMES = [0, 1, nB + 2, nB + 3];
   function speaks(k) { return k !== START && k !== STOP; }
 
   // ---- timeline, in seconds ------------------------------------------------
@@ -56,15 +45,15 @@
     unwind: [1.0, 3.3]    // the ring unspools into the rows, from ATG on
   };
   // The first codons are read slowly, with a caption, so the rule is plain:
-  // three letters, one amino acid. Then it picks up speed.
-  var PACE = [0.95, 1.05, 0.95, 0.5, 0.3, 0.2];
-  var STEP = 0.11;
+  // three letters, one amino acid. Each codon after takes a quarter less
+  // time than the one before, down to a brisk floor.
+  var FIRST = 1.0, SPEEDUP = 0.75, STEP = 0.11;
   var GLOW = 1.6;              // how many of its steps each codon stays lit for
   var READ = [];               // when each codon starts being read, and its step
   (function () {
     var t = 3.45;
     for (var k = 0; k < nC; k++) {
-      var d = k < PACE.length ? PACE[k] : STEP;
+      var d = Math.max(STEP, FIRST * Math.pow(SPEEDUP, k));
       READ.push({ at: t, d: d });
       t += d;
     }
@@ -73,8 +62,7 @@
   var CAPTIONS = [
     { k: 0, codon: "ATG", say: "start" },
     { k: 1, codon: "GAC", say: "D" },
-    { k: 2, codon: "GAG", say: "E" },
-    { k: 3, line: "…you get the idea" }
+    { k: 2, codon: "GAG", say: "E" }
   ];
   // the sentence comes together a word at a time, each word left to right
   var WORDS = LINE.split(" ");
@@ -129,6 +117,16 @@
     this.onDone = null;
     this.resize();
   }
+
+  Unfurl.prototype.paths = function () {
+    if (!this._paths) {
+      this._paths = {
+        mono: new Path2D(CF.mono),
+        glyphs: CF.glyphs.map(function (g) { return new Path2D(g.d); })
+      };
+    }
+    return this._paths;
+  };
 
   Unfurl.prototype.resize = function () {
     var d = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -244,8 +242,9 @@
     var line = this.lineAt(L);
     var rowsFade = 1 - ease(pGather) * line.fade;
     var mono = font(MONOF, L.size);
-    var sans = font(SANS, L.size);
-    var cardSz = (CARD.font * rg.r) / L.size;     // card letters, against L.size
+    var P = this.paths();
+    var ck = rg.r / CF.R;                          // card units -> px, on the card
+    var rk = 0.72 * L.size / CAP;                  // ... and once in the rows
     cx.textAlign = "center";
     cx.textBaseline = "middle";
 
@@ -278,37 +277,26 @@
     // ---- the card's own furniture: the monogram, the 5′ and 3′ ----
     // They are the card's, not the gene's, so they go first: the monogram
     // before the first row has filled in over it.
+    cx.fillStyle = INK;
     var gone = ease(clamp(pUnwind / 0.35, 0, 1));
     if (gone < 1 && pArt > 0) {
-      if (!this._mono && root.Path2D) this._mono = MONO.map(function (d) { return new Path2D(d); });
-      if (this._mono) {
-        var ms = CARD.mono * rg.r * (1 - 0.12 * gone);
-        cx.save();
-        cx.globalAlpha = pArt * (1 - gone);
-        cx.translate(rg.x, rg.y);
-        cx.scale(ms, ms);
-        cx.translate(-CARD.monoC[0], -CARD.monoC[1]);
-        cx.strokeStyle = INK;
-        cx.lineWidth = 7;
-        cx.lineCap = "round";
-        cx.lineJoin = "round";
-        for (var mp = 0; mp < this._mono.length; mp++) cx.stroke(this._mono[mp]);
-        cx.restore();
-      }
+      cx.save();
+      cx.globalAlpha = pArt * (1 - gone);
+      cx.translate(rg.x, rg.y);
+      cx.scale(ck * (1 - 0.12 * gone), ck * (1 - 0.12 * gone));
+      cx.fill(P.mono, "evenodd");
+      cx.restore();
     }
     var pa = pArt * (1 - ease(clamp(pUnwind / 0.15, 0, 1)));
     if (pa > 0) {
-      var primes = ["5", "′", "3", "′"], pSlot = [0, 1, nB + 4, nB + 5];
-      cx.font = sans;
-      cx.fillStyle = INK;
-      for (var pi = 0; pi < 4; pi++) {
-        var pang = 2 * Math.PI * pSlot[pi] / CARD.slots;
+      for (var pi = 0; pi < PRIMES.length; pi++) {
+        var pg = CF.glyphs[PRIMES[pi]], pang = pg.a * Math.PI / 180;
         cx.save();
-        cx.translate(rg.x + rg.r * Math.sin(pang), rg.y - rg.r * Math.cos(pang));
-        cx.rotate(pang);
-        cx.scale(cardSz, cardSz);
         cx.globalAlpha = pa;
-        cx.fillText(primes[pi], 0, 0);
+        cx.translate(rg.x + pg.r * ck * Math.sin(pang), rg.y - pg.r * ck * Math.cos(pang));
+        cx.rotate(pang);
+        cx.scale(ck, ck);
+        cx.fill(P.glyphs[PRIMES[pi]], "evenodd");
         cx.restore();
       }
     }
@@ -316,8 +304,8 @@
     // ---- the bases: the ring unspools from ATG, each letter lifting off
     // in turn and flying to its place, so the rows fill in reading order ----
     for (var i = 0; i < nB; i++) {
-      var ang = 2 * Math.PI * (CARD.first + i) / CARD.slots;
-      var rx = rg.x + rg.r * Math.sin(ang), ry = rg.y - rg.r * Math.cos(ang);
+      var gl = CF.glyphs[GENE0 + i], ang = gl.a * Math.PI / 180;
+      var rx = rg.x + gl.r * ck * Math.sin(ang), ry = rg.y - gl.r * ck * Math.cos(ang);
       var tg = this.target(i, L);
       var qf = clamp((pUnwind - 0.6 * i / nB) / 0.4, 0, 1);
       var e = ease(qf);
@@ -326,23 +314,26 @@
       var x = lerp(rx, tg.x, e) + Math.sin(ang) * up;
       var y = lerp(ry, tg.y, e) - Math.cos(ang) * up;
       var rot = ang > Math.PI ? ang - 2 * Math.PI : ang;
-      var sz = lerp(cardSz, 1, e);
-      var face = smooth(qf / 0.6);           // card lettering -> reading font
+      var face = smooth(qf / 0.6);           // the card's glyph -> reading font
 
       cx.save();
       cx.translate(x, y);
       cx.rotate(rot * (1 - e));
-      cx.scale(sz, sz);
       var lit = readAt(now, Math.floor(i / 3));
       var dim = lerp(1, lerp(0.4, 1, lit), e);
       var al = pArt * rowsFade * dim;
       cx.fillStyle = INK;
       if (face < 1) {
-        cx.font = sans;
+        var gk = lerp(ck, rk, e);
+        cx.save();
+        cx.scale(gk, gk);
         cx.globalAlpha = al * (1 - face);
-        cx.fillText(SEQ[i], 0, 0);
+        cx.fill(P.glyphs[GENE0 + i], "evenodd");
+        cx.restore();
       }
       if (face > 0) {
+        var tk = lerp(ck / rk, 1, e);        // the font, sized to the glyph
+        cx.scale(tk, tk);
         cx.font = mono;
         cx.globalAlpha = al * face;
         cx.fillText(SEQ[i], 0, 0);
@@ -418,39 +409,32 @@
     var y = L.y0 - L.size * 5.4, px = clamp(L.size * 1.25, 15, 20);
     for (var j = 0; j < CAPTIONS.length; j++) {
       var cp = CAPTIONS[j], r = READ[cp.k];
-      var from = r.at, to = cp.line ? r.at + 1.3 : r.at + r.d;
+      var from = r.at, to = r.at + r.d;
       var a = Math.min(smooth((now - from) / 0.18), smooth((to - now) / 0.18));
       if (a <= 0) continue;
       cx.save();
       cx.globalAlpha = a;
       cx.textBaseline = "middle";
-      if (cp.line) {
-        cx.font = "italic " + font(SERIF, px * 1.05);
-        cx.fillStyle = SOFT;
-        cx.textAlign = "center";
-        cx.fillText(cp.line, this.w / 2, y);
+      // the codon in the reading font, an arrow, then what it means
+      var mf = font(MONOF, px), af = font(SERIF, px), sf = font(SERIF, px * 1.25);
+      var itf = "italic " + font(SERIF, px * 1.02), arrow = "  →  ";
+      var isStart = cp.say === "start";
+      cx.font = mf; var w1 = cx.measureText(cp.codon).width;
+      cx.font = af; var w2 = cx.measureText(arrow).width;
+      var w3;
+      if (isStart) { cx.font = itf; w3 = px * 0.9 + cx.measureText("start").width; }
+      else { cx.font = sf; w3 = cx.measureText(cp.say).width; }
+      var x = this.w / 2 - (w1 + w2 + w3) / 2;
+      cx.textAlign = "left";
+      cx.font = mf; cx.fillStyle = INK; cx.fillText(cp.codon, x, y); x += w1;
+      cx.font = af; cx.fillStyle = SOFT; cx.fillText(arrow, x, y); x += w2;
+      if (isStart) {
+        cx.fillStyle = AM;
+        cx.save(); cx.translate(x + px * 0.3, y); glyph(cx, START, px * 0.34); cx.restore();
+        cx.font = itf;
+        cx.fillText("start", x + px * 0.9, y);
       } else {
-        // the codon in the reading font, an arrow, then what it means
-        var mf = font(MONOF, px), af = font(SERIF, px), sf = font(SERIF, px * 1.25);
-        var itf = "italic " + font(SERIF, px * 1.02), arrow = "  →  ";
-        var isStart = cp.say === "start";
-        cx.font = mf; var w1 = cx.measureText(cp.codon).width;
-        cx.font = af; var w2 = cx.measureText(arrow).width;
-        var w3;
-        if (isStart) { cx.font = itf; w3 = px * 0.9 + cx.measureText("start").width; }
-        else { cx.font = sf; w3 = cx.measureText(cp.say).width; }
-        var x = this.w / 2 - (w1 + w2 + w3) / 2;
-        cx.textAlign = "left";
-        cx.font = mf; cx.fillStyle = INK; cx.fillText(cp.codon, x, y); x += w1;
-        cx.font = af; cx.fillStyle = SOFT; cx.fillText(arrow, x, y); x += w2;
-        if (isStart) {
-          cx.fillStyle = AM;
-          cx.save(); cx.translate(x + px * 0.3, y); glyph(cx, START, px * 0.34); cx.restore();
-          cx.font = itf;
-          cx.fillText("start", x + px * 0.9, y);
-        } else {
-          cx.font = sf; cx.fillStyle = CY; cx.fillText(cp.say, x, y);
-        }
+        cx.font = sf; cx.fillStyle = CY; cx.fillText(cp.say, x, y);
       }
       cx.restore();
     }
