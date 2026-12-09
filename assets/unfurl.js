@@ -44,8 +44,8 @@
     art:    [0.0, 0.45],  // the drawn card fades in over the photo of it
     unwind: [1.0, 3.3]    // the ring unspools into the rows, from ATG on
   };
-  // The first codons are read slowly, with a caption, so the rule is plain:
-  // three letters, one amino acid. Each codon after takes a quarter less
+  // The first codons are read slowly, so the rule is plain: three letters,
+  // one amino acid, spelled out in the caption over the rows. Each codon after takes a quarter less
   // time than the one before, down to a brisk floor.
   var FIRST = 1.0, SPEEDUP = 0.75, STEP = 0.11;
   var GLOW = 1.6;              // how many of its steps each codon stays lit for
@@ -59,11 +59,6 @@
     }
   })();
   var READ_END = READ[nC - 1].at + READ[nC - 1].d * GLOW;
-  var CAPTIONS = [
-    { k: 0, codon: "ATG", say: "start" },
-    { k: 1, codon: "GAC", say: "D" },
-    { k: 2, codon: "GAG", say: "E" }
-  ];
   // the sentence comes together a word at a time, each word left to right
   var WORDS = LINE.split(" ");
   var GATHER = READ_END + 0.35;
@@ -403,41 +398,39 @@
     return now;
   };
 
-  // "GAC → D", centred above the rows, while that codon is read slowly
+  // "GAC → D", centred above the rows: the codon being read, and what it
+  // gives, from the first to the stop, ticking over as the reading speeds up
   Unfurl.prototype.caption = function (now, L) {
+    if (now < READ[0].at || now > GATHER + 0.4) return;
+    var k = 0;
+    while (k + 1 < nC && READ[k + 1].at <= now) k++;
     var cx = this.cx;
     var y = L.y0 - L.size * 5.4, px = clamp(L.size * 1.25, 15, 20);
-    for (var j = 0; j < CAPTIONS.length; j++) {
-      var cp = CAPTIONS[j], r = READ[cp.k];
-      var from = r.at, to = r.at + r.d;
-      var a = Math.min(smooth((now - from) / 0.18), smooth((to - now) / 0.18));
-      if (a <= 0) continue;
-      cx.save();
-      cx.globalAlpha = a;
-      cx.textBaseline = "middle";
-      // the codon in the reading font, an arrow, then what it means
-      var mf = font(MONOF, px), af = font(SERIF, px), sf = font(SERIF, px * 1.25);
-      var itf = "italic " + font(SERIF, px * 1.02), arrow = "  →  ";
-      var isStart = cp.say === "start";
-      cx.font = mf; var w1 = cx.measureText(cp.codon).width;
-      cx.font = af; var w2 = cx.measureText(arrow).width;
-      var w3;
-      if (isStart) { cx.font = itf; w3 = px * 0.9 + cx.measureText("start").width; }
-      else { cx.font = sf; w3 = cx.measureText(cp.say).width; }
-      var x = this.w / 2 - (w1 + w2 + w3) / 2;
-      cx.textAlign = "left";
-      cx.font = mf; cx.fillStyle = INK; cx.fillText(cp.codon, x, y); x += w1;
-      cx.font = af; cx.fillStyle = SOFT; cx.fillText(arrow, x, y); x += w2;
-      if (isStart) {
-        cx.fillStyle = AM;
-        cx.save(); cx.translate(x + px * 0.3, y); glyph(cx, START, px * 0.34); cx.restore();
-        cx.font = itf;
-        cx.fillText("start", x + px * 0.9, y);
-      } else {
-        cx.font = sf; cx.fillStyle = CY; cx.fillText(cp.say, x, y);
-      }
-      cx.restore();
+    var codon = SEQ.slice(k * 3, k * 3 + 3);
+    var word = k === START ? "start" : (k === STOP ? "stop" : null);
+    var mf = font(MONOF, px), af = font(SERIF, px), sf = font(SERIF, px * 1.25);
+    var itf = "italic " + font(SERIF, px * 1.02), arrow = "  \u2192  ";
+    cx.save();
+    cx.globalAlpha = Math.min(smooth((now - READ[0].at) / 0.18), smooth((GATHER + 0.4 - now) / 0.4));
+    cx.textBaseline = "middle";
+    cx.font = mf; var w1 = cx.measureText(codon).width;
+    cx.font = af; var w2 = cx.measureText(arrow).width;
+    var w3;
+    if (word) { cx.font = itf; w3 = px * 0.9 + cx.measureText(word).width; }
+    else { cx.font = sf; w3 = cx.measureText(PROT[k]).width; }
+    var x = this.w / 2 - (w1 + w2 + w3) / 2;
+    cx.textAlign = "left";
+    cx.font = mf; cx.fillStyle = INK; cx.fillText(codon, x, y); x += w1;
+    cx.font = af; cx.fillStyle = SOFT; cx.fillText(arrow, x, y); x += w2;
+    if (word) {
+      cx.fillStyle = AM;
+      cx.save(); cx.translate(x + px * 0.3, y); glyph(cx, k, px * 0.34); cx.restore();
+      cx.font = itf;
+      cx.fillText(word, x + px * 0.9, y);
+    } else {
+      cx.font = sf; cx.fillStyle = CY; cx.fillText(PROT[k], x, y);
     }
+    cx.restore();
   };
 
   Unfurl.END = END;

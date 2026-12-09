@@ -104,7 +104,7 @@
 </div>
 
 <script src="assets/card-front.js?v=2026-12a"></script>
-<script src="assets/unfurl.js?v=2026-12p"></script>
+<script src="assets/unfurl.js?v=2026-12q"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
@@ -121,18 +121,20 @@
   const endPanel = document.getElementById("end");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // The ring of letters on the card, as a fraction of the target's width
-  // (the card's): MindAR measures the card in card widths, from its middle.
+  // The ring of letters on the card, as a fraction of the target's width.
+  // card.mind is a square of the card 275 units across, centred on the ring,
+  // and MindAR measures in target widths from the target's middle.
   const CF = window.CARD_FRONT;
-  const RING = CF.R / CF.w;
-  const DISC = (CF.R + 12) / CF.w;   // just outside the letters: what lifts off
+  const TARGET = 275;
+  const RING = CF.R / TARGET;
+  const DISC = (CF.R + 12) / TARGET;   // just outside the letters: what lifts off
   const LIFT = 1.35;            // seconds from lying on the card to flat on the screen
 
   const film = new Unfurl(paint);
   window.__film = film;
   let raf = null, mindar = null, anchor = null, camera = null, THREE = null;
   let mode = "idle";            // idle -> hunting -> lifting -> playing
-  let seenAt = 0, steadySince = 0, hist = [], lift = null;
+  let seenAt = 0, lift = null;
 
   // keep the sentence clear of the buttons that arrive under it
   function fitReserve() {
@@ -199,26 +201,18 @@
     return { x: (v.x + 1) / 2 * film.w, y: (1 - v.y) / 2 * film.h };
   }
 
-  // Wait for the card to hold still before lifting it, so the frozen frame
-  // and the tracked pose agree; take it anyway if the hand never settles.
-  const STEADY = 450, PATIENCE = 1800;
+  // Once the card has been held in view for a moment, lift it. The circle
+  // fills in over that moment, so it is plain the card has been seen.
+  const HOLD = 600;
   function watch(now) {
     const M = anchor.group.matrix;
-    const c = onScreen(M, 0, 0), e = onScreen(M, RING, 0);
-    hist.push({ t: now, x: c.x, y: c.y, r: Math.hypot(e.x - c.x, e.y - c.y) });
-    while (hist.length && now - hist[0].t > 300) hist.shift();
-    const last = hist[hist.length - 1];
-    let drift = 0;
-    for (const h of hist) drift = Math.max(drift, Math.hypot(h.x - last.x, h.y - last.y) + Math.abs(h.r - last.r));
-    if (drift >= Math.min(film.w, film.h) * 0.012) steadySince = now;
+    if (seenAt === null) seenAt = now;
     const held = now - seenAt;
-    const done = Math.min(1, Math.max((now - steadySince) / STEADY, held / PATIENCE));
-
     film.cx.clearRect(0, 0, film.w, film.h);
     // it closes in on the printed ring as the card is found
     const snap = still ? 1 : 1 - Math.pow(1 - Math.min(1, held / 260), 3);
-    lockRing(M, DISC * (1.3 - 0.2 * snap), done, Math.min(1, held / 150));
-    if (done >= 1) capture(now);
+    lockRing(M, DISC * (1.3 - 0.2 * snap), Math.min(1, held / HOLD), Math.min(1, held / 150));
+    if (held >= HOLD) capture(now);
   }
 
   // How dark the card is and how bright its ink, from the frozen frame, so
@@ -430,25 +424,16 @@
       const { MindARThree } = await import("https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js");
       mindar = new MindARThree({
         container: stage,
-        imageTargetSrc: "assets/card.mind?v=2026-12h",
+        imageTargetSrc: "assets/card.mind?v=2026-12i",
         uiScanning: false,
         uiLoading: false,
         filterMinCF: 0.0001,
         filterBeta: 0.01
       });
       camera = mindar.camera;
-      // card.mind holds the card twice: as printed (dark ink on a light card)
-      // and inverted, so either stock is found
-      for (const i of [0, 1]) {
-        const a = mindar.addAnchor(i);
-        a.onTargetFound = () => {
-          if (mode !== "hunting") return;
-          anchor = a; seenAt = steadySince = performance.now(); hist = [];
-        };
-        a.onTargetLost = () => {
-          if (mode === "hunting" && anchor === a) film.cx.clearRect(0, 0, film.w, film.h);
-        };
-      }
+      anchor = mindar.addAnchor(0);
+      anchor.onTargetFound = () => { seenAt = null; };   // timed from the next frame
+      anchor.onTargetLost = () => { if (mode === "hunting") film.cx.clearRect(0, 0, film.w, film.h); };
 
       sheet.classList.add("gone");
       hunt.classList.add("on");
