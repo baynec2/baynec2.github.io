@@ -59,7 +59,7 @@
       border:1px solid var(--line);border-radius:999px;padding:9px 15px;cursor:pointer}
 
     /* what to do once the sentence has landed */
-    .end{position:fixed;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));z-index:4;
+    .end{position:fixed;left:0;right:0;bottom:calc(max(24px, 11vh) + env(safe-area-inset-bottom));z-index:4;
       display:flex;justify-content:center;gap:10px;padding:0 16px;
       opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .5s ease,transform .5s ease}
     .end.on{opacity:1;transform:none;pointer-events:auto}
@@ -138,7 +138,8 @@
 
   // keep the sentence clear of the buttons that arrive under it
   function fitReserve() {
-    film.reserve = endPanel.getBoundingClientRect().height + 48;
+    // everything below the top of the buttons, and a little air
+    film.reserve = film.h - endPanel.getBoundingClientRect().top + 24;
     film._line = null;
   }
   window.addEventListener("resize", () => { film.resize(); fitReserve(); });
