@@ -205,12 +205,10 @@
     var fit = Math.min(1, this.w * 0.88 / widest);
     fs *= fit;
     var lead = fs * 1.12;
-    var top = L.y0 + L.rowGap * 2 + L.size * 2.6 + fs * 0.5;
-    // and lift the block, if it would run into the buttons on a short one;
-    // then it sits over the rows, so they have to get out of its way
-    var room = this.h - this.reserve - fs * 0.6 - lead * (WORDS.length - 1);
-    var over = top > room;
-    top = Math.min(top, room);
+    // the block sits in the middle of the room above the buttons; the rows
+    // it came from fade right out from under it
+    var mid = (64 + this.h - this.reserve) / 2;
+    var top = mid - lead * (WORDS.length - 1) / 2;
     var letters = [];
     for (var j = 0; j < WORDS.length; j++) {
       var ws = widths[j], total = 0, k;
@@ -222,7 +220,7 @@
         x += ws[k] * fit;
       }
     }
-    this._line = { fs: fs, letters: letters, fade: over ? 0.97 : 0.82 };
+    this._line = { fs: fs, letters: letters, fade: 1 };
     return this._line;
   };
 
