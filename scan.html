@@ -57,8 +57,14 @@
     .bar a,.bar button{pointer-events:auto;font:inherit;font-size:14px;font-weight:600;color:var(--ink);
       text-decoration:none;background:rgba(5,14,24,.6);backdrop-filter:blur(8px);
       border:1px solid var(--line);border-radius:999px;padding:9px 15px;cursor:pointer}
-    .bar .again{display:none}
-    .bar .again.on{display:inline-block}
+
+    /* what to do once the sentence has landed */
+    .end{position:fixed;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));z-index:4;
+      display:flex;justify-content:center;gap:10px;padding:0 16px;
+      opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .5s ease,transform .5s ease}
+    .end.on{opacity:1;transform:none;pointer-events:auto}
+    .end .btn{margin:0;font-size:15px;padding:14px 20px;text-decoration:none}
+    @media (prefers-reduced-motion: reduce){.end{transform:none}}
   </style>
 </head>
 <body>
@@ -72,7 +78,14 @@
 
 <div class="bar">
   <a href="card.html">&larr; Back</a>
-  <button type="button" class="again" id="again">Play again</button>
+</div>
+
+<div class="end" id="end">
+  <a class="btn" href="resources/charlie-bayne.vcf" download>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+    Save my contact
+  </a>
+  <button type="button" class="btn ghost" id="again">Play again</button>
 </div>
 
 <div class="sheet" id="sheet">
@@ -90,7 +103,7 @@
   </div>
 </div>
 
-<script src="assets/unfurl.js?v=2026-12l"></script>
+<script src="assets/unfurl.js?v=2026-12n"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
@@ -104,6 +117,8 @@
   const paint = document.getElementById("paint");
   const veil = document.getElementById("veil");
   const stage = document.getElementById("stage");
+  const endPanel = document.getElementById("end");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // The ring of letters on the card, as a fraction of the target's width
   // (the centres of the letters). The drawn copy uses the same number.
@@ -114,9 +129,61 @@
   window.__film = film;
   let raf = null, mindar = null, anchor = null, camera = null, THREE = null;
   let mode = "idle";            // idle -> hunting -> lifting -> playing
-  let seenAt = 0, hist = [], lift = null;
+  let seenAt = 0, steadySince = 0, hist = [], lift = null;
 
-  window.addEventListener("resize", () => film.resize());
+  // keep the sentence clear of the buttons that arrive under it
+  function fitReserve() {
+    film.reserve = endPanel.getBoundingClientRect().height + 48;
+    film._line = null;
+  }
+  window.addEventListener("resize", () => { film.resize(); fitReserve(); });
+
+  function playFilm() {
+    mode = "playing";
+    endPanel.classList.remove("on");
+    fitReserve();
+    film.start(flatRing());
+    if (still) {
+      // no movement: the last frame, faded in
+      film.finish();
+      paint.style.transition = "none";
+      paint.style.opacity = "0";
+      requestAnimationFrame(() => {
+        paint.style.transition = "opacity .6s ease";
+        paint.style.opacity = "1";
+      });
+    }
+  }
+  film.onDone = () => endPanel.classList.add("on");
+
+  // the circle that finds the printed ring, and fills in while it holds
+  // still: so it is plain the card has been seen, and what it waits for
+  function lockRing(M, rad, done, alpha) {
+    const g = film.cx;
+    const pts = [];
+    for (let k = 0; k <= 96; k++) {
+      const a = k / 96 * Math.PI * 2;
+      // from the top, clockwise, like the ring's letters
+      pts.push(onScreen(M, rad * Math.sin(a), rad * Math.cos(a)));
+    }
+    g.save();
+    g.lineCap = "round";
+    g.strokeStyle = "#36b6d1";
+    g.globalAlpha = 0.3 * alpha;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    pts.forEach((p, k) => k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y));
+    g.stroke();
+    const upto = Math.round(96 * done);
+    if (upto > 0) {
+      g.globalAlpha = alpha;
+      g.lineWidth = 3;
+      g.beginPath();
+      for (let k = 0; k <= upto; k++) k ? g.lineTo(pts[k].x, pts[k].y) : g.moveTo(pts[k].x, pts[k].y);
+      g.stroke();
+    }
+    g.restore();
+  }
 
   // where the ring ends up: the middle of the screen, big enough to read
   function flatRing() {
@@ -131,6 +198,7 @@
 
   // Wait for the card to hold still before lifting it, so the frozen frame
   // and the tracked pose agree; take it anyway if the hand never settles.
+  const STEADY = 450, PATIENCE = 1800;
   function watch(now) {
     const M = anchor.group.matrix;
     const c = onScreen(M, 0, 0), e = onScreen(M, RING, 0);
@@ -139,8 +207,15 @@
     const last = hist[hist.length - 1];
     let drift = 0;
     for (const h of hist) drift = Math.max(drift, Math.hypot(h.x - last.x, h.y - last.y) + Math.abs(h.r - last.r));
+    if (drift >= Math.min(film.w, film.h) * 0.012) steadySince = now;
     const held = now - seenAt;
-    if ((held > 450 && drift < Math.min(film.w, film.h) * 0.012) || held > 1800) capture(now);
+    const done = Math.min(1, Math.max((now - steadySince) / STEADY, held / PATIENCE));
+
+    film.cx.clearRect(0, 0, film.w, film.h);
+    // it closes in on the printed ring as the card is found
+    const snap = still ? 1 : 1 - Math.pow(1 - Math.min(1, held / 260), 3);
+    lockRing(M, 0.62 - 0.12 * snap, done, Math.min(1, held / 150));
+    if (done >= 1) capture(now);
   }
 
   // How dark the card is and how bright its ink, from the frozen frame, so
@@ -198,6 +273,16 @@
     mode = "lifting";
     hunt.classList.remove("on");
     reticle.classList.remove("on");
+    if (navigator.vibrate) navigator.vibrate(25);   // Android; iPhones ignore it
+
+    if (still) {
+      film.cx.clearRect(0, 0, film.w, film.h);
+      veil.style.transition = "opacity .5s ease";
+      veil.style.opacity = "1";
+      setTimeout(() => { try { mindar.stop(); } catch (e) {} }, 600);
+      playFilm();
+      return;
+    }
 
     const v = mindar.video, vw = v.videoWidth, vh = v.videoHeight;
     const frame = document.createElement("canvas");
@@ -244,7 +329,7 @@
     const scene = new THREE.Scene();
     scene.add(mesh);
 
-    lift = { t0: now, p0, q0, s0: s0.x, d, s1, mesh, mat, tex, scene,
+    lift = { t0: now, p0, q0, s0: s0.x, d, s1, mesh, mat, tex, scene, M0,
              p1: new THREE.Vector3(0, 0, -d), q1: new THREE.Quaternion(), handed: false };
   }
 
@@ -263,11 +348,15 @@
     veil.style.opacity = clamp01(t / 0.7).toFixed(3);
     lift.mat.uniforms.uLv.value = clamp01((t - 0.15) / 0.85);
 
+    // the finished lock ring rides off with the disc, and goes
+    if (!lift.handed) {
+      film.cx.clearRect(0, 0, film.w, film.h);
+      if (t < 0.4) lockRing(lift.mesh.matrix, 0.5, 1, 1 - t / 0.4);
+    }
+
     if (t >= LIFT && !lift.handed) {
       lift.handed = true;
-      mode = "playing";
-      film.start(flatRing());
-      again.classList.add("on");
+      playFilm();
     }
     if (lift.handed) {
       // the drawn card fades in on top; the photo goes once it is mostly there
@@ -294,7 +383,7 @@
     if (mode === "playing") film.draw(t);
   }
 
-  again.addEventListener("click", () => { film.start(flatRing()); });
+  again.addEventListener("click", playFilm);
 
   // ?demo plays the film from the flat card, without a camera;
   // ?demo=4.2 holds it at 4.2 seconds in, for looking at one frame
@@ -303,9 +392,7 @@
     sheet.classList.add("gone");
     veil.style.opacity = "1";
     film.resize();
-    mode = "playing";
-    film.start(flatRing());
-    again.classList.add("on");
+    playFilm();
     const hold = parseFloat(demo);
     if (isFinite(hold)) {
       const draw = film.draw.bind(film);
@@ -330,7 +417,8 @@
       });
       camera = mindar.camera;
       anchor = mindar.addAnchor(0);
-      anchor.onTargetFound = () => { seenAt = performance.now(); hist = []; };
+      anchor.onTargetFound = () => { seenAt = steadySince = performance.now(); hist = []; };
+      anchor.onTargetLost = () => { if (mode === "hunting") film.cx.clearRect(0, 0, film.w, film.h); };
 
       sheet.classList.add("gone");
       hunt.classList.add("on");

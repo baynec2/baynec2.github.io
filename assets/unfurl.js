@@ -1,14 +1,16 @@
 /* The gene on the front of my card, unfurling.
-   Card art -> ring opens -> three rows -> read codon by codon -> the
-   sentence it spells. Pure 2D canvas. It starts as a drawn copy of the
-   card front, so the photo lifted off the real card can hand over to it. */
+   Card art -> the ring unspools, base by base, into three rows -> the
+   first codons are read slowly, the rest quickly -> the letters close up
+   into the sentence, a word at a time. Pure 2D canvas. It starts as a
+   drawn copy of the card front, so the photo lifted off the real card
+   can hand over to it. */
 (function (root) {
   "use strict";
 
   var SEQ = "ATGGACGAGTTCATCAACATCACCGAGCTGTACCACATCCGCGAGTGCCACGCCCGCCTGATCGAGTGA";
   var B = "TCAG";
   var AA = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG";
-  var CY = "#36b6d1", AM = "#f2b24c", INK = "#eef3f8", DIM = "#7489a0";
+  var CY = "#36b6d1", AM = "#f2b24c", INK = "#eef3f8", SOFT = "#aebdcb";
   var LINE = "DEFINITELY HIRE CHARLIE";
 
   // How the front of the card is laid out, so the drawn copy lands on the
@@ -29,6 +31,9 @@
     "M44 122 L112 122"
   ];
   var SANS = "600 {px}px Helvetica, Arial, sans-serif";
+  var SERIF = "400 {px}px Fraunces, Georgia, serif";
+  var MONOF = "600 {px}px ui-monospace, SFMono-Regular, Menlo, monospace";
+  function font(f, px) { return f.replace("{px}", px.toFixed(1)); }
 
   function aa(c) {
     var i = B.indexOf(c[0]), j = B.indexOf(c[1]), k = B.indexOf(c[2]);
@@ -37,26 +42,57 @@
 
   var PROT = [];
   for (var q = 0; q + 3 <= SEQ.length; q += 3) PROT.push(aa(SEQ.slice(q, q + 3)));
+  var nB = SEQ.length, nC = PROT.length;
 
-  // ATG starts the gene, so its M is punctuation rather than message;
-  // the last codon is the stop and codes for nothing at all.
-  var START = 0, STOP = PROT.length - 1;
+  // ATG starts the gene, so its M is punctuation rather than message, and
+  // shows as play; the last codon is the stop, and shows as stop.
+  var START = 0, STOP = nC - 1;
   function speaks(k) { return k !== START && k !== STOP; }
 
-  // timeline, in seconds
+  // ---- timeline, in seconds ------------------------------------------------
+
   var T = {
     art:    [0.0, 0.45],  // the drawn card fades in over the photo of it
-    unwind: [1.0, 3.4],   // opens at ATG, straightens, folds into three rows
-    read:   [3.5, 6.7],   // each codon is read in turn, and gives up its letter
-    mark:   [6.8, 7.5],   // the start codon is struck out
-    gather: [7.6, 9.1]    // what is left closes up into the sentence
+    unwind: [1.0, 3.3]    // the ring unspools into the rows, from ATG on
   };
-  var END = 11.3;
+  // The first codons are read slowly, with a caption, so the rule is plain:
+  // three letters, one amino acid. Then it picks up speed.
+  var PACE = [0.95, 1.05, 0.95, 0.5, 0.3, 0.2];
+  var STEP = 0.11;
+  var GLOW = 1.6;              // how many of its steps each codon stays lit for
+  var READ = [];               // when each codon starts being read, and its step
+  (function () {
+    var t = 3.45;
+    for (var k = 0; k < nC; k++) {
+      var d = k < PACE.length ? PACE[k] : STEP;
+      READ.push({ at: t, d: d });
+      t += d;
+    }
+  })();
+  var READ_END = READ[nC - 1].at + READ[nC - 1].d * GLOW;
+  var CAPTIONS = [
+    { k: 0, codon: "ATG", say: "start" },
+    { k: 1, codon: "GAC", say: "D" },
+    { k: 2, codon: "GAG", say: "E" },
+    { k: 3, line: "…you get the idea" }
+  ];
+  // the sentence comes together a word at a time, each word left to right
+  var WORDS = LINE.split(" ");
+  var GATHER = READ_END + 0.35;
+  var WORD_GAP = 0.5, LETTER_GAP = 0.035, FLY = 0.75;
+  var LONGEST = Math.max.apply(null, WORDS.map(function (w) { return w.length; }));
+  var GATHER_END = GATHER + (WORDS.length - 1) * WORD_GAP + (LONGEST - 1) * LETTER_GAP + FLY;
+  var END = GATHER_END + 0.3;
 
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function smooth(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
   function span(now, k) { var s = T[k]; return clamp((now - s[0]) / (s[1] - s[0]), 0, 1); }
   function lerp(a, b, t) { return a + (b - a) * t; }
+
+  // how far through being read codon k is: in its own steps, and 0..1
+  function steps(now, k) { return (now - READ[k].at) / READ[k].d; }
+  function readAt(now, k) { return clamp(steps(now, k) / GLOW, 0, 1); }
 
   function roundRect(cx, x, y, w, h, r) {
     r = Math.min(r, w / 2, h / 2);
@@ -69,13 +105,27 @@
     cx.closePath();
   }
 
+  // play and stop, drawn rather than typed, so no phone turns them into emoji
+  function glyph(cx, k, hs) {
+    cx.beginPath();
+    if (k === START) {
+      cx.moveTo(-hs * 0.8, -hs);
+      cx.lineTo(hs * 1.05, 0);
+      cx.lineTo(-hs * 0.8, hs);
+    } else {
+      cx.rect(-hs * 0.85, -hs * 0.85, hs * 1.7, hs * 1.7);
+    }
+    cx.closePath();
+    cx.fill();
+  }
+
   function Unfurl(canvas) {
     this.cv = canvas;
     this.cx = canvas.getContext("2d");
     this.t0 = 0;
     this.running = false;
-    this.anchor = null;          // {x, y, r} in css px, while the card is tracked
-    this.lift = 0;               // 0 = on the card, 1 = owned by the screen
+    this.anchor = null;          // {x, y, r}: where the ring starts, css px
+    this.reserve = 0;            // px kept clear at the bottom, for buttons
     this.onDone = null;
     this.resize();
   }
@@ -87,17 +137,19 @@
     this.cv.width = Math.round(this.w * d);
     this.cv.height = Math.round(this.h * d);
     this.cx.setTransform(d, 0, 0, d, 0, 0);
-    this._line = null;           // measured against the width, so it has to go
+    this._line = null;           // measured against the size, so it has to go
   };
 
   Unfurl.prototype.start = function (anchor) {
     this.anchor = anchor || null;
     this.t0 = performance.now();
     this.running = true;
-    this.lift = 0;
   };
 
-  Unfurl.prototype.setAnchor = function (a) { this.anchor = a; };
+  // straight to the last frame, for anyone who would rather not watch it move
+  Unfurl.prototype.finish = function () {
+    this.t0 = performance.now() - END * 1000;
+  };
 
   // how far the drawn card has faded in, so the photo can go as it arrives
   Unfurl.prototype.artIn = function (nowMs) {
@@ -116,7 +168,7 @@
   // where base i lives once the ring has opened: three rows of whole
   // codons, the last row short if the gene does not divide by three
   Unfurl.prototype.layout = function () {
-    var rows = 3, perCodons = Math.ceil(SEQ.length / 3 / rows), perRow = perCodons * 3;
+    var rows = 3, perCodons = Math.ceil(nB / 3 / rows), perRow = perCodons * 3;
     var pad = Math.min(this.w, 620) * 0.06;
     var usable = Math.min(this.w, 620) - pad * 2;
     var gap = usable * 0.012;                       // between codons
@@ -139,132 +191,82 @@
     };
   };
 
-  // where each character of the finished sentence sits, and which of them
-  // are letters the gene actually spells
+  // where each letter of the finished sentence sits: one word to a line,
+  // each line centred, the block under the rows
   Unfurl.prototype.lineAt = function (L) {
     if (this._line) return this._line;
     var cx = this.cx;
-    var fs = Math.min(this.w * 0.072, 38);
+    var fs = Math.min(this.w * 0.12, 54);
     cx.save();
-    cx.font = '400 ' + fs + 'px Fraunces, Georgia, serif';
-    var widths = [], total = 0, i;
-    for (i = 0; i < LINE.length; i++) {
-      var cw = cx.measureText(LINE[i]).width;
-      widths.push(cw); total += cw;
-    }
+    cx.font = font(SERIF, fs);
+    var widths = WORDS.map(function (wd) {
+      var ws = [];
+      for (var i = 0; i < wd.length; i++) ws.push(cx.measureText(wd[i]).width);
+      return ws;
+    });
     cx.restore();
-    // and shrink it, if it would run off the edges of a narrow screen
-    var fit = Math.min(1, this.w * 0.88 / total);
-    fs *= fit; total *= fit;
-    for (i = 0; i < widths.length; i++) widths[i] *= fit;
-    var x = this.w / 2 - total / 2, items = [], letters = [];
-    for (i = 0; i < LINE.length; i++) {
-      var it = { ch: LINE[i], x: x + widths[i] / 2 };
-      items.push(it);
-      if (/[A-Z]/.test(it.ch)) letters.push(it);
-      x += widths[i];
+    // shrink, if the longest word would run off the edges of a narrow screen
+    var widest = Math.max.apply(null, widths.map(function (ws) {
+      return ws.reduce(function (a, b) { return a + b; }, 0);
+    }));
+    var fit = Math.min(1, this.w * 0.88 / widest);
+    fs *= fit;
+    var lead = fs * 1.12;
+    var top = L.y0 + L.rowGap * 2 + L.size * 2.6 + fs * 0.5;
+    // and lift the block, if it would run into the buttons on a short one;
+    // then it sits over the rows, so they have to get out of its way
+    var room = this.h - this.reserve - fs * 0.6 - lead * (WORDS.length - 1);
+    var over = top > room;
+    top = Math.min(top, room);
+    var letters = [];
+    for (var j = 0; j < WORDS.length; j++) {
+      var ws = widths[j], total = 0, k;
+      for (k = 0; k < ws.length; k++) total += ws[k] * fit;
+      var x = this.w / 2 - total / 2;
+      for (k = 0; k < ws.length; k++) {
+        letters.push({ ch: WORDS[j][k], x: x + ws[k] * fit / 2, y: top + j * lead,
+                       at: GATHER + j * WORD_GAP + k * LETTER_GAP });
+        x += ws[k] * fit;
+      }
     }
-    this._line = { fs: fs, items: items, letters: letters,
-                   y: L.y0 + L.rowGap * 2 + L.size * 3.6 };
+    this._line = { fs: fs, letters: letters, fade: over ? 0.97 : 0.82 };
     return this._line;
   };
 
-  // The ring opens at ATG and unrolls. The break stays put while the rest of
-  // the strand swings out, the arc it still subtends closing from a full turn
-  // to nothing, so at u = 1 it is a straight line of the same letters.
-  // fc is where the letter sits round the card (0..1 clockwise from the
-  // top), fu where it ends up along the straight strand (0..1).
-  Unfurl.prototype.strandPos = function (fc, fu, n, u, L) {
-    var rg = this.ring(), cx = rg.x, cy = rg.y, r0 = rg.r;
-
-    var lineLen = Math.min(this.w * 0.88, n * L.cell * 0.62);
-    // The strand draws in early. A half-open arc of the ring's full
-    // circumference is twice as tall as the ring was, which is taller than
-    // the screen, so it cannot keep its length all the way round.
-    var sh = clamp(u / 0.45, 0, 1);
-    var len = lerp(2 * Math.PI * r0, lineLen, sh * sh * (3 - 2 * sh));
-    var theta = 2 * Math.PI * (1 - u);              // what it still subtends
-    // on the card the letters keep the card's spacing, gap and all; they
-    // even out as the strand straightens
-    var even = clamp(u / 0.6, 0, 1);
-    var s = lerp(fc, fu, even * even * (3 - 2 * even)) * len;
-    var fold = L.y0 + L.rowGap;                     // the middle row
-    var x, y, rot;
-
-    if (theta < 0.002) {
-      x = cx + s; y = cy; rot = 0;
-    } else {
-      var R = len / theta;
-      var al = s / R;
-      // how tall the arc stands, so it can be held in the middle of the frame
-      var extent = 2 * R * Math.pow(Math.sin(Math.min(theta, Math.PI) / 2), 2);
-      x = cx + R * Math.sin(al);
-      // R - R cos(al) loses its precision as R runs away; this does not
-      y = cy - extent / 2 + 2 * R * Math.pow(Math.sin(al / 2), 2);
-      rot = al;
-    }
-
-    // and the straightening strand slides to where it is going to fold.
-    // It has to stay put while it is still a wide loop, or on a narrow screen
-    // the loop swings off the left edge on its way round.
-    var slide = clamp((u - 0.35) / 0.65, 0, 1);
-    slide = slide * slide * (3 - 2 * slide);
-    x -= slide * len / 2;
-    y += slide * (fold - cy);
-    return { x: x, y: y, rot: rot, scale: lineLen / (n * L.cell) };
-  };
-
-  // how far through being read codon k is: 0 untouched, 1 done
-  function readAt(p, k, n) { return clamp((p * (n + 1) - k) / 1.6, 0, 1); }
-
   Unfurl.prototype.draw = function (nowMs) {
     var now = (nowMs - this.t0) / 1000;
-    var cx = this.cx, L = this.layout(), n = SEQ.length, nC = PROT.length;
+    var cx = this.cx, L = this.layout(), rg = this.ring();
     cx.clearRect(0, 0, this.w, this.h);
 
     var pArt = span(now, "art");
     var pUnwind = span(now, "unwind");
-    var pRead = span(now, "read");
-    var pMark = span(now, "mark");
-    var pGather = span(now, "gather");
-    this.lift = pUnwind;
-
+    var pGather = clamp((now - GATHER) / 1.6, 0, 1);
     var line = this.lineAt(L);
-    var mono = '600 ' + L.size + 'px ui-monospace, SFMono-Regular, Menlo, monospace';
+    var rowsFade = 1 - ease(pGather) * line.fade;
+    var mono = font(MONOF, L.size);
+    var sans = font(SANS, L.size);
+    var cardSz = (CARD.font * rg.r) / L.size;     // card letters, against L.size
     cx.textAlign = "center";
     cx.textBaseline = "middle";
 
-    // a soft wash so the letters hold up over a camera picture
-    if (pUnwind > 0.05) {
-      var wash = 0.55 * Math.min(1, pUnwind * 2);
-      var g = cx.createRadialGradient(this.w / 2, this.h / 2, 0, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75);
-      g.addColorStop(0, "rgba(5,14,24," + wash + ")");
-      g.addColorStop(1, "rgba(5,14,24,0)");
-      cx.fillStyle = g;
-      cx.fillRect(0, 0, this.w, this.h);
-    }
-
-    // the reading head, and the bracket it leaves behind
-    var c, a0, a2, x1, x2, lc;
-    for (c = 0; c < nC; c++) {
-      var raw = pRead * (nC + 1) - c;
-      lc = clamp(raw / 1.6, 0, 1);
+    // ---- the reading head, and the bracket it leaves behind ----
+    for (var c = 0; c < nC; c++) {
+      var raw = steps(now, c);
+      var lc = clamp(raw / GLOW, 0, 1);
       if (lc <= 0) continue;
-      a0 = this.target(c * 3, L);
-      a2 = this.target(c * 3 + 2, L);
-      x1 = a0.x - L.cell * 0.5;
-      x2 = a2.x + L.cell * 0.5;
+      var a0 = this.target(c * 3, L), a2 = this.target(c * 3 + 2, L);
+      var x1 = a0.x - L.cell * 0.5, x2 = a2.x + L.cell * 0.5;
 
-      var glow = raw < 1.6 ? Math.sin(clamp(raw, 0, 1.6) / 1.6 * Math.PI) : 0;
+      var glow = raw < GLOW ? Math.sin(clamp(raw, 0, GLOW) / GLOW * Math.PI) : 0;
       if (glow > 0.01) {
         cx.globalAlpha = glow * 0.24;
-        cx.fillStyle = CY;
+        cx.fillStyle = speaks(c) ? CY : AM;
         roundRect(cx, x1, a0.y - L.size * 0.9, x2 - x1, L.size * 1.8, L.size * 0.34);
         cx.fill();
       }
 
-      cx.globalAlpha = 0.4 * lc * (1 - ease(pGather) * 0.8);
-      cx.strokeStyle = PROT[c] === "*" ? AM : CY;
+      cx.globalAlpha = 0.4 * lc * rowsFade;
+      cx.strokeStyle = speaks(c) ? CY : AM;
       cx.lineWidth = 1.4;
       var yb = a0.y + L.size * 0.95;
       cx.beginPath();
@@ -273,12 +275,10 @@
     }
     cx.globalAlpha = 1;
 
-    // the card's own furniture: the monogram, and the 5′ and 3′ either side
-    // of the break. They are the card's, not the gene's, so they go first.
-    var rg = this.ring();
-    var cardSz = (CARD.font * rg.r) / L.size;     // card letters, against L.size
-    var sans = SANS.replace("{px}", L.size.toFixed(1));
-    var gone = ease(clamp(pUnwind / 0.3, 0, 1));
+    // ---- the card's own furniture: the monogram, the 5′ and 3′ ----
+    // They are the card's, not the gene's, so they go first: the monogram
+    // before the first row has filled in over it.
+    var gone = ease(clamp(pUnwind / 0.35, 0, 1));
     if (gone < 1 && pArt > 0) {
       if (!this._mono && root.Path2D) this._mono = MONO.map(function (d) { return new Path2D(d); });
       if (this._mono) {
@@ -296,47 +296,46 @@
         cx.restore();
       }
     }
-
-    // the sequence itself: off the ring, straight, then folded into rows
-    var uRoll = ease(clamp(pUnwind / 0.55, 0, 1));
-    var fold = clamp((pUnwind - 0.55) / 0.45, 0, 1);
-    // the card's lettering gives way to the reading font as the ring opens
-    var face = clamp(uRoll / 0.5, 0, 1);
-    face = face * face * (3 - 2 * face);
-
-    var primes = ["5", "\u2032", "3", "\u2032"];
-    var pSlot = [0, 1, n + 4, n + 5], pEven = [-2.5, -1.5, n + 1.5, n + 2.5];
-    var pa = pArt * (1 - ease(clamp(pUnwind / 0.25, 0, 1)));
+    var pa = pArt * (1 - ease(clamp(pUnwind / 0.15, 0, 1)));
     if (pa > 0) {
+      var primes = ["5", "′", "3", "′"], pSlot = [0, 1, nB + 4, nB + 5];
       cx.font = sans;
       cx.fillStyle = INK;
       for (var pi = 0; pi < 4; pi++) {
-        var pp = this.strandPos(pSlot[pi] / CARD.slots, pEven[pi] / n, n, uRoll, L);
-        var psz = lerp(cardSz, pp.scale, uRoll);
+        var pang = 2 * Math.PI * pSlot[pi] / CARD.slots;
         cx.save();
-        cx.translate(pp.x, pp.y);
-        cx.rotate(pp.rot);
-        cx.scale(psz, psz);
+        cx.translate(rg.x + rg.r * Math.sin(pang), rg.y - rg.r * Math.cos(pang));
+        cx.rotate(pang);
+        cx.scale(cardSz, cardSz);
         cx.globalAlpha = pa;
         cx.fillText(primes[pi], 0, 0);
         cx.restore();
       }
     }
 
-    for (var i = 0; i < n; i++) {
+    // ---- the bases: the ring unspools from ATG, each letter lifting off
+    // in turn and flying to its place, so the rows fill in reading order ----
+    for (var i = 0; i < nB; i++) {
+      var ang = 2 * Math.PI * (CARD.first + i) / CARD.slots;
+      var rx = rg.x + rg.r * Math.sin(ang), ry = rg.y - rg.r * Math.cos(ang);
       var tg = this.target(i, L);
-      var sp = this.strandPos((CARD.first + i) / CARD.slots, (i + 0.5) / n, n, uRoll, L);
-      // top row settles first, so the line stacks instead of sliding as one
-      var uFold = ease(clamp(fold * 1.3 - Math.floor(i / L.perRow) * 0.15, 0, 1));
-      var sz = lerp(lerp(cardSz, sp.scale, uRoll), 1, uFold);
+      var qf = clamp((pUnwind - 0.6 * i / nB) / 0.4, 0, 1);
+      var e = ease(qf);
+      // it comes up off the ring before it heads for its row
+      var up = Math.sin(Math.PI * e) * rg.r * 0.14;
+      var x = lerp(rx, tg.x, e) + Math.sin(ang) * up;
+      var y = lerp(ry, tg.y, e) - Math.cos(ang) * up;
+      var rot = ang > Math.PI ? ang - 2 * Math.PI : ang;
+      var sz = lerp(cardSz, 1, e);
+      var face = smooth(qf / 0.6);           // card lettering -> reading font
 
       cx.save();
-      cx.translate(lerp(sp.x, tg.x, uFold), lerp(sp.y, tg.y, uFold));
-      cx.rotate(sp.rot * (1 - uFold));
+      cx.translate(x, y);
+      cx.rotate(rot * (1 - e));
       cx.scale(sz, sz);
-      var lit = readAt(pRead, Math.floor(i / 3), nC);
-      var dim = lerp(1, lerp(0.4, 1, lit), uFold);
-      var al = pArt * (1 - ease(pGather) * 0.82) * lerp(lerp(1, 0.78, face), 1, uFold) * dim;
+      var lit = readAt(now, Math.floor(i / 3));
+      var dim = lerp(1, lerp(0.4, 1, lit), e);
+      var al = pArt * rowsFade * dim;
       cx.fillStyle = INK;
       if (face < 1) {
         cx.font = sans;
@@ -352,37 +351,14 @@
     }
     cx.globalAlpha = 1;
 
-    // the start codon struck out: its M starts the gene, it does not speak
-    if (pMark > 0) {
-      var em = ease(pMark);
-      var s0 = this.target(0, L), s2 = this.target(2, L);
-      var bx1 = s0.x - L.cell * 0.5, bx2 = s2.x + L.cell * 0.5;
-      var by1 = s0.y - L.size * 0.95, by2 = s0.y + L.size * 0.95;
-      cx.save();
-      cx.globalAlpha = Math.min(1, em * 2) * (1 - pGather * 0.4);
-      cx.strokeStyle = AM;
-      cx.lineWidth = 2.2;
-      cx.lineCap = "round";
-      var d1 = clamp(em * 1.9, 0, 1);
-      cx.beginPath();
-      cx.moveTo(bx1, by1);
-      cx.lineTo(lerp(bx1, bx2, d1), lerp(by1, by2, d1));
-      cx.stroke();
-      var d2 = clamp(em * 1.9 - 0.9, 0, 1);
-      if (d2 > 0) {
-        cx.beginPath();
-        cx.moveTo(bx2, by1);
-        cx.lineTo(lerp(bx2, bx1, d2), lerp(by1, by2, d2));
-        cx.stroke();
-      }
-      cx.restore();
-    }
+    // ---- the caption over the slow codons ----
+    this.caption(now, L);
 
-    // the amino acids: each rises as its codon is read, then the ones that
-    // are part of the message close up into the sentence
+    // ---- the amino acids: each rises as its codon is read, then the
+    // ones that are part of the message close up into the sentence ----
     var li = 0;
     for (var k = 0; k < nC; k++) {
-      var lk = readAt(pRead, k, nC);
+      var lk = readAt(now, k);
       if (lk <= 0) { if (speaks(k)) li++; continue; }
       var ek = ease(clamp(lk * 1.5 - 0.3, 0, 1));
       var mid = this.target(k * 3 + 1, L);
@@ -392,48 +368,42 @@
       var alpha = ek, eg = 0;
 
       if (speaks(k)) {
-        if (pGather > 0) {
-          var tgt = line.letters[li];
-          eg = ease(clamp(pGather * 2 - (k / nC), 0, 1));
+        var tgt = line.letters[li];
+        eg = ease(clamp((now - tgt.at) / FLY, 0, 1));
+        if (eg > 0) {
           ax = lerp(ax, tgt.x, eg);
-          ay = lerp(ay, line.y, eg);
+          ay = lerp(ay, tgt.y, eg);
           asz = lerp(asz, line.fs, eg);
         }
         li++;
-      } else if (pMark > 0) {
-        // struck out, then let go of
-        alpha *= (1 - ease(pMark) * 0.55) * (1 - pGather);
+      } else {
+        // play and stop are the gene's punctuation, not its message:
+        // they bow out as the letters close up
+        alpha *= 1 - ease(clamp(pGather * 2, 0, 1));
       }
 
       cx.save();
       cx.translate(ax, ay);
-      cx.font = '400 ' + asz.toFixed(1) + 'px Fraunces, Georgia, serif';
-      if (eg < 1) {
-        cx.globalAlpha = alpha * (1 - eg);
-        cx.fillStyle = PROT[k] === "*" ? AM : CY;
-        cx.fillText(PROT[k] === "*" ? "■" : PROT[k], 0, 0);
-      }
-      if (eg > 0) {
-        cx.globalAlpha = alpha * eg;
-        cx.fillStyle = INK;
-        cx.fillText(PROT[k], 0, 0);
+      if (!speaks(k)) {
+        cx.globalAlpha = alpha;
+        cx.fillStyle = AM;
+        glyph(cx, k, asz * 0.3);
+      } else {
+        cx.font = font(SERIF, asz);
+        if (eg < 1) {
+          cx.globalAlpha = alpha * (1 - eg);
+          cx.fillStyle = CY;
+          cx.fillText(PROT[k], 0, 0);
+        }
+        if (eg > 0) {
+          cx.globalAlpha = alpha * eg;
+          cx.fillStyle = INK;
+          cx.fillText(PROT[k], 0, 0);
+        }
       }
       cx.restore();
     }
     cx.globalAlpha = 1;
-
-    // the punctuation is mine, not the gene's, so it arrives last
-    if (pGather > 0.45) {
-      var ep = ease(clamp((pGather - 0.45) / 0.55, 0, 1));
-      cx.save();
-      cx.font = '400 ' + line.fs + 'px Fraunces, Georgia, serif';
-      cx.fillStyle = DIM;
-      cx.globalAlpha = ep * 0.7;
-      for (var m = 0; m < line.items.length; m++) {
-        if (line.items[m].ch === ",") cx.fillText(",", line.items[m].x, line.y);
-      }
-      cx.restore();
-    }
 
     if (now > END && this.running) {
       this.running = false;
@@ -442,6 +412,51 @@
     return now;
   };
 
+  // "GAC → D", centred above the rows, while that codon is read slowly
+  Unfurl.prototype.caption = function (now, L) {
+    var cx = this.cx;
+    var y = L.y0 - L.size * 5.4, px = clamp(L.size * 1.25, 15, 20);
+    for (var j = 0; j < CAPTIONS.length; j++) {
+      var cp = CAPTIONS[j], r = READ[cp.k];
+      var from = r.at, to = cp.line ? r.at + 1.3 : r.at + r.d;
+      var a = Math.min(smooth((now - from) / 0.18), smooth((to - now) / 0.18));
+      if (a <= 0) continue;
+      cx.save();
+      cx.globalAlpha = a;
+      cx.textBaseline = "middle";
+      if (cp.line) {
+        cx.font = "italic " + font(SERIF, px * 1.05);
+        cx.fillStyle = SOFT;
+        cx.textAlign = "center";
+        cx.fillText(cp.line, this.w / 2, y);
+      } else {
+        // the codon in the reading font, an arrow, then what it means
+        var mf = font(MONOF, px), af = font(SERIF, px), sf = font(SERIF, px * 1.25);
+        var itf = "italic " + font(SERIF, px * 1.02), arrow = "  →  ";
+        var isStart = cp.say === "start";
+        cx.font = mf; var w1 = cx.measureText(cp.codon).width;
+        cx.font = af; var w2 = cx.measureText(arrow).width;
+        var w3;
+        if (isStart) { cx.font = itf; w3 = px * 0.9 + cx.measureText("start").width; }
+        else { cx.font = sf; w3 = cx.measureText(cp.say).width; }
+        var x = this.w / 2 - (w1 + w2 + w3) / 2;
+        cx.textAlign = "left";
+        cx.font = mf; cx.fillStyle = INK; cx.fillText(cp.codon, x, y); x += w1;
+        cx.font = af; cx.fillStyle = SOFT; cx.fillText(arrow, x, y); x += w2;
+        if (isStart) {
+          cx.fillStyle = AM;
+          cx.save(); cx.translate(x + px * 0.3, y); glyph(cx, START, px * 0.34); cx.restore();
+          cx.font = itf;
+          cx.fillText("start", x + px * 0.9, y);
+        } else {
+          cx.font = sf; cx.fillStyle = CY; cx.fillText(cp.say, x, y);
+        }
+      }
+      cx.restore();
+    }
+  };
+
+  Unfurl.END = END;
   Unfurl.SEQ = SEQ;
   Unfurl.PROT = PROT.join("");
   Unfurl.LINE = LINE;
