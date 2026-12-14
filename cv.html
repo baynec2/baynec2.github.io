@@ -44,8 +44,8 @@
     <h2>Education</h2>
     <div class="body">
       <div class="cv-block">
-        <div class="cv-row"><h3>PhD, Biomedical Sciences</h3><span class="when">2021 to present</span></div>
-        <div>University of California San Diego, Gonzalez Lab</div>
+        <div class="cv-row"><h3>PhD, Biomedical Sciences</h3><span class="when">2021 to February 2027 (expected)</span></div>
+        <div>University of California San Diego, Gonzalez Lab. Thesis: <i>Mass Spectrometry for Discovery: Integrating Tools and Applications to Study Host–Microbe Interactions</i>.</div>
       </div>
       <div class="cv-block">
         <div class="cv-row"><h3>BS, Biochemistry and Molecular Biology</h3><span class="when">2011 to 2015</span></div>
@@ -60,10 +60,14 @@
       <div class="cv-block">
         <div class="cv-row"><h3>Graduate researcher, UC San Diego</h3><span class="when">2021 to present</span></div>
         <ul>
-          <li>Built <a href="https://github.com/baynec2/conduit-ascent">Conduit</a>, an open-source DIA metaproteomics ecosystem: a Snakemake workflow that scales from one machine to SLURM clusters, a cross-platform desktop launcher, a Shiny analysis app and an R package.</li>
-          <li>Wrote and published <a href="https://bioconductor.org/packages/mspms">mspms</a>, a Bioconductor package and Shiny app for protease substrate profiling by mass spectrometry.</li>
-          <li>Led a plasma proteomics and metabolomics study of enterococcal bacteremia (105 samples), finding host-response signatures of infection type and survival; first author in <i>mSystems</i>.</li>
-          <li>Automated mass spectrometer quality control with FragPipe, SQLite and a Shiny dashboard.</li>
+          <li>Built <a href="https://www.metaproteomics.bio">Conduit</a>, an open-source DIA metaproteomics ecosystem: a <a href="https://github.com/baynec2/conduit-ascent">Snakemake/Python workflow</a> wrapping DIA-NN that scales from one machine to SLURM clusters, with containers, GitHub Actions CI and eight search-space strategies, plus a desktop launcher, a Shiny analysis app and an R package. Benchmarked against a defined community of known composition, antibiotic-treated mice and a human dietary study, where peptidotyping, a new method, uniquely recovered dietary proteins without prior knowledge of the sample. First author, in preparation.</li>
+          <li>Built an automated mass spectrometer QC pipeline: standard injections move to the lab server, run through FragPipe, load into a SQL database and are tracked over time in a Shiny dashboard, so the lab can see when problems started and which fixes worked.</li>
+          <li>Operate and maintain the lab’s Orbitrap Astral (Vanquish Neo) and Orbitrap Fusion (EASY-nLC), including calibration and troubleshooting, and set up lab-wide ELN and sample tracking.</li>
+          <li>Designing and building, with agentic coding (Claude Code), a LIMS and sample-submission portal for the lab’s proteomics core: tracking from submission through freezer storage (down to rack and box) to data delivery, sample lineage across daughter plates, randomized MS run orders with blanks and QC, templated raw-file names, and an API that sends sample annotations straight into Conduit.</li>
+          <li>Wrote and published <a href="https://bioconductor.org/packages/mspms">mspms</a>, a Bioconductor package and Shiny app, the first public end-to-end platform for analyzing protease substrate-specificity (MSP-MS) data; first author in <i>BMC Bioinformatics</i>.</li>
+          <li>Generated proteomics and analyzed metabolomics data from 105 plasma samples from enterococcal bacteremia patients and healthy volunteers. Cross-validated lasso models (tidymodels, held-out test set) found host-response signatures of infection, <i>E. faecalis</i> vs. <i>E. faecium</i>, and survival; released a public Shiny app for exploring the data. First author in <i>mSystems</i>, cover article.</li>
+          <li>Generated and analyzed proteomics data for 5+ collaborating research groups across aging, infection, cancer and infant microbiome research, supporting grant applications and publications.</li>
+          <li>Developed an orthotopic mouse oral cancer model showing that antibiotic depletion of the gut microbiome impairs anti-PD-1 ± anti-CTLA-4 response, and that selective antibiotics ablate response regardless of bacterial load; profiled stool, serum and tumor by DIA proteomics. First author, in preparation.</li>
           <li>Set up the lab’s Oxford Nanopore sequencing, including the basecalling workstation and a bacterial genome assembly protocol.</li>
         </ul>
       </div>
@@ -71,10 +75,12 @@
         <div class="cv-row"><h3>Kaleido Biosciences, Lexington, MA</h3><span class="when">2016 to 2021</span></div>
         <div class="meta">Senior Research Associate (2020 to 2021), Research Associate II (2018 to 2020), Research Associate (2016 to 2018)</div>
         <ul>
-          <li>Developed therapeutics designed to modulate the gut microbiome, working in multidisciplinary teams on new indication areas.</li>
-          <li>Extended Kaleido’s <i>in vitro</i> screening platform for higher throughput and richer data, and wrote the R package (<a href="https://github.com/baynec2/phgrofit">phgrofit</a>) to model kinetic pH and OD600 curves at scale.</li>
-          <li>Analysed shallow shotgun sequencing, 16S rRNA sequencing and kinetic plate reader data in R and Tableau.</li>
-          <li>Adapted flow cytometry for targeted study of the microbiome, and ran 16S rRNA gene sequencing on Illumina MiSeq from DNA extraction onward.</li>
+          <li>Built core components of Kaleido’s <i>ex vivo</i> human microbiome platform, including scalable community screening across hundreds of distinct human donor microbiomes under strict anaerobic conditions.</li>
+          <li>Engineered a scalable high-throughput fermentation assay and wrote the R package <a href="https://github.com/baynec2/phgrofit">phgrofit</a> to model kinetic pH and OD600 curves across thousands of compounds, enabling screening of synthetic glycans that reshape gut microbiome structure (co-author, <i>Nature Communications</i>).</li>
+          <li>Developed high-throughput live/dead quantification and rapid FISH-based taxonomic profiling by flow cytometry.</li>
+          <li>Independently led a metabolomics-driven project linking L-tryptophan and copper to reduced colibactin genotoxicity in <i>pks+ E. coli</i> (first author, <i>mSystems</i>).</li>
+          <li>Performed assays and data analysis supporting a successful IND for a urea cycle disorder microbiome therapeutic.</li>
+          <li>Analysed shallow shotgun sequencing, 16S rRNA sequencing (Illumina MiSeq, from DNA extraction onward) and kinetic plate reader data, and built R and Tableau dashboards used by project leads and senior leadership.</li>
         </ul>
       </div>
       <div class="cv-block">
@@ -91,6 +97,16 @@
     <h2>Publications</h2>
     <div class="body">
       <ol class="pubs">
+        <li>
+          <article class="card">
+            <span class="title">Conduit: an end-to-end DIA metaproteomics platform for peptidotyping and other search-space strategies</span>
+            <span class="cite"><span class="me">Bayne C</span>, et al. Manuscript in preparation</span></article>
+        </li>
+        <li>
+          <article class="card">
+            <span class="title">Antibiotics remodel the gut metaproteome and impair immunotherapy response without requiring depletion in a murine HNSCC model</span>
+            <span class="cite"><span class="me">Bayne C</span>, et al. Manuscript in preparation</span></article>
+        </li>
         <li>
           <article class="card">
             <a class="title" href="https://doi.org/10.1186/s12859-026-06373-8">mspms: an R package and GUI for multiplex substrate profiling by mass spectrometry</a>
@@ -110,6 +126,11 @@
           <article class="card">
             <a class="title" href="https://doi.org/10.1038/s41467-022-28856-x">Synthetic glycans that control gut microbiome structure mitigate colitis in mice</a>
             <span class="cite">Tolonen AC, Beauchemin N, <span class="me">Bayne C</span>, Tan J, Meehan B, Meisner J, Millet Y, Li L, LeBlanc G, Lee J, Murphy C, Turnbaugh P, von Maltzahn G, Liu C, van Hylckama Vlieg J. <i>Nature Communications</i> 13, 1244 (2022)</span></article>
+        </li>
+        <li>
+          <article class="card">
+            <a class="title" href="https://doi.org/10.1080/19490976.2022.2154092">Stool multi-omics for the study of host–microbe interactions in inflammatory bowel disease</a>
+            <span class="cite">Sauceda C, <span class="me">Bayne C</span>, et al. <i>Gut Microbes</i> 14(1) (2022)</span></article>
         </li>
         <li>
           <article class="card">
@@ -170,11 +191,15 @@
     <div class="body">
       <div class="cv-block">
         <h3>Computational</h3>
-        <p>R (Bioconductor, Shiny, package development), Python, Snakemake, Docker and Apptainer, SLURM, Git, SQLite, DIA-NN, FragPipe, Linux server administration.</p>
+        <p>Agentic coding (Claude Code), R (Bioconductor, Shiny, package development), Python (workflow scripting), Snakemake, CI (GitHub Actions), Docker and Apptainer, SLURM, Git, SQL/SQLite, statistical and predictive modeling (tidymodels), Tableau, Linux server administration.</p>
+      </div>
+      <div class="cv-block">
+        <h3>Mass spectrometry</h3>
+        <p>DIA, DDA and TMT proteomics; Orbitrap Astral and Fusion; Vanquish Neo and EASY-nLC; instrument maintenance and QC; DIA-NN, FragPipe, Proteome Discoverer; normalization, batch correction, imputation, differential abundance, protein inference and FDR control; metaproteomics; metabolomics data analysis.</p>
       </div>
       <div class="cv-block">
         <h3>Laboratory</h3>
-        <p>Mass spectrometry proteomics, assay development, Illumina and Nanopore sequencing, flow cytometry, anaerobic microbiology, qPCR, molecular cloning, tissue culture, high-content microscopy, 3D printing.</p>
+        <p>High-throughput assay development, liquid handlers (CyBio FeliX, Biomek, KingFisher), <i>in vivo</i> mouse models, Illumina and Nanopore sequencing, flow cytometry, anaerobic microbiology, qPCR, molecular cloning, tissue culture, high-content microscopy, 3D printing.</p>
       </div>
     </div>
   </section>
